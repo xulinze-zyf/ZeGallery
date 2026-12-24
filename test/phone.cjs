@@ -242,6 +242,39 @@ assert(await onPhoto(3));await click('deleteItem');await click('confirmTrash');a
 assert(await onPhoto(1));await click('assign');await click('put:0');await p.waitForFunction(()=>!busy);
 assert(await onPhoto(1));await p.evaluate(()=>goBack());await p.waitForSelector('text=都已分好类');
 console.log('Unfiled photo keeps position while browsing, deletion advances, back shows the updated filtered grid');
+await p.evaluate(()=>{
+ const db=JSON.parse(Phone.snapshot());
+ for(const it of db.items){it.albums=[];it.trash=false}
+ Phone.snapshot=()=>JSON.stringify(db);
+ Phone.update=(op,name,keys)=>{
+  for(const id of JSON.parse(keys)){
+   const it=db.items.find(row=>row.id===id);
+   if(op==='add')it.albums.push(name);
+   if(op==='trash')it.trash=true;
+  }
+  setTimeout(()=>complete('成功'),10);
+ };
+ reload();route('home');
+});
+await click('filter:未分类');await click('open:2');await click('assign');await click('put:0');await p.waitForFunction(()=>!busy);
+await click('prev');assert(await onPhoto(3));
+await click('deleteItem');await click('confirmTrash');await p.waitForFunction(()=>!busy);
+assert(await onPhoto(2),'deleting the current photo skipped the just-filed neighbor or closed the viewer');
+await click('next');assert(await onPhoto(1));await click('close');
+assert.deepEqual(await p.evaluate(()=>shown().map(it=>it.id)),[1]);
+console.log('Deletion while filing preserved the current viewer sequence and updated the grid on exit');
+await p.evaluate(()=>{
+ window.shareCalls=[];
+ Phone.accept=(id,name,ok)=>shareCalls.push([id,name,ok]);
+});
+for(const [id,name] of [[41,'旅行'],[42,'..'],[43,'坏:名称'],[44,'相册//子目录']]){
+ await p.evaluate(id=>offerShare(id,1),id);await p.selectOption('#target','create');await p.fill('#newName',name);await click('saveShare');
+ if(await p.locator('#newName').isVisible())await click('close');
+}
+assert.deepEqual(await p.evaluate(()=>shareCalls.filter(x=>x[2])),[],'shared files accepted an ambiguous or invalid new folder');
+await p.evaluate(()=>offerShare(45,1));await p.selectOption('#target','create');await p.fill('#newName','旅行/新建');await click('saveShare');
+assert.deepEqual(await p.evaluate(()=>shareCalls.at(-1)),[45,'旅行/新建',true]);
+console.log('Share target rejects invalid paths and name collisions while preserving nested folders');
 console.log('Phone transfer screens, send confirmation, inbound share, cancel, rename and zoom passed.');
 assert.deepEqual(errs,[]);
 console.log('Phone WebView assets with test bridge passed: empty, LAN, code, close, select, restore, search, album, access opt-in.');

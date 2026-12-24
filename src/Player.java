@@ -46,7 +46,7 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
   super.onCreate(saved);
   Intent input=getIntent();
   guarded=input.getBooleanExtra("protected",false);
-  if(guarded)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if(guarded||input.getBooleanExtra("shield",false))getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   hash=input.getStringExtra("hash");title=input.getStringExtra("title");file=input.getStringExtra("file");
   audioOnly=input.getBooleanExtra("audio",false);
   if(hash==null||file==null||guarded&&saved!=null){finish();return;}

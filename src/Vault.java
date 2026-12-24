@@ -27,6 +27,7 @@ final class Vault {
   Item(int id,String h,String n,long date,long size,String type){this.id=id;hash=h;name=n;created=date;this.size=size;this.type=type;}
  }
  static final class Index {
+  String revision="";
   int next=1;
   final LinkedHashMap<Integer,Item> items=new LinkedHashMap<>();
   final LinkedHashSet<String> folders=new LinkedHashSet<>(),pinned=new LinkedHashSet<>();
@@ -156,12 +157,51 @@ final class Vault {
   if(bytes<0||bytes>dir.getUsableSpace()-16777216L)throw new IOException("手机存储空间不足");
  }
  final File base,store,tmp,index;
- private Index state;
+ private final File mirror;
+ private volatile Index state;
  Vault(File base)throws IOException{
   this.base=base;store=new File(base,"originals");tmp=new File(base,"pending");index=new File(base,"index.tsv");
   for(File d:new File[]{base,store,tmp})if(!d.isDirectory()&&!d.mkdirs())throw new IOException("存储目录不可用");
-  if(index.isFile())try(FileInputStream in=new FileInputStream(index)){state=parse(in);}else state=new Index();
+  mirror=new File(base,"index.mirror");
+  if(!index.exists()&&!mirror.exists()){
+   String[] entries=store.list();
+   if(entries==null||entries.length!=0)throw new IOException("原件仍在，但找不到资料库目录");
+   save(new Index());
+  }else{
+   try{state=readLocal(index,mirror.isFile());}
+   catch(IOException damaged){
+    // This is a second copy of the same commit, never a previous privacy state.
+    if(!mirror.isFile())throw damaged;
+    Index recovered=readLocal(mirror,true);
+    byte[] data=serialize(recovered);
+    recovered.revision=hex(digest().digest(data));
+    replaceLocal(index,data,seal(recovered.revision),null,false);
+    state=recovered;
+   }
+  }
   File[] interrupted=tmp.listFiles();if(interrupted!=null)for(File f:interrupted)if(f.isFile())f.delete();
+ }
+ // The extra first-line field is only for local storage. ZIP and migration
+ // continue to use the unmodified Shiguang/3 byte stream, including its header.
+ private static Index readLocal(File file,boolean requireCheck)throws IOException{
+  try(BufferedInputStream in=new BufferedInputStream(new FileInputStream(file))){
+   StringBuilder line=new StringBuilder();
+   for(int ch;(ch=in.read())!='\n';){
+    if(ch<0||ch>127||line.length()>=128)throw new IOException("资料库目录头不完整");
+    line.append((char)ch);
+   }
+   String[] fields=line.toString().split("\t",-1);
+   boolean legacy=fields.length==2&&!requireCheck;
+   if(!legacy&&(fields.length!=3||!fields[2].matches("sha256=[a-f0-9]{64}")))
+    throw new IOException("资料库目录校验信息无效");
+   byte[] header=(fields[0]+"\t"+fields[1]+"\n").getBytes(StandardCharsets.UTF_8);
+   InputStream plain=new SequenceInputStream(new ByteArrayInputStream(header),in);
+   MessageDigest md=digest();
+   Index loaded=parse(new DigestInputStream(plain,md));
+   loaded.revision=hex(md.digest());
+   if(!legacy&&!fields[2].equals("sha256="+loaded.revision))throw new IOException("资料库目录校验失败");
+   return loaded;
+  }
  }
  static byte[] serialize(Index x)throws IOException{
   StringBuilder s=new StringBuilder(VERSION+"\t"+x.next+"\n");
@@ -251,18 +291,33 @@ final class Vault {
  private void save(Index x)throws IOException{save(x,null);}
  private void save(Index x,CancelCheck pending)throws IOException{
   x.normalize();
-  File fresh=new File(base,"index.new");byte[] data=serialize(x);
+  byte[] data=serialize(x);
   if(data.length>(32L<<20))throw new IOException("资料库目录太大");
-  try{
-   try(FileOutputStream out=new FileOutputStream(fresh)){out.write(data);out.getFD().sync();}
-   // Publishing the index is the commit point. A prior cancellation leaves the old gallery intact.
-   if(pending!=null)pending.check();
-   Files.move(fresh.toPath(),index.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-  }catch(IOException failed){
-   if(fresh.isFile())fresh.delete();
-   throw failed;
-  }
+  x.revision=hex(digest().digest(data));
+  byte[] checksum=seal(x.revision);
+  replaceLocal(index,data,checksum,pending,true);
   state=x;
+  // A failure here must not roll back already committed originals. A later save retries.
+  try{replaceLocal(mirror,data,checksum,null,false);}catch(IOException ignored){}
+ }
+ private static byte[] seal(String revision){
+  return ("\tsha256="+revision).getBytes(StandardCharsets.US_ASCII);
+ }
+ private void replaceLocal(File target,byte[] data,byte[] seal,CancelCheck pending,boolean invalidate)throws IOException{
+  File fresh=new File(base,"index.new");
+  int end=0;while(end<data.length&&data[end]!='\n')end++;
+  try{
+   try(FileOutputStream out=new FileOutputStream(fresh)){
+    out.write(data,0,end);out.write(seal);out.write(data,end,data.length-end);
+    out.getFD().sync();
+   }
+   if(pending!=null)pending.check();
+   // Invalidate before publication so a crash can never restore a stale mirror.
+   if(invalidate&&mirror.isFile())Files.delete(mirror.toPath());
+   Files.move(fresh.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+  }finally{
+   if(fresh.isFile())fresh.delete();
+  }
  }
  synchronized Item item(int id){return state.items.get(id);}
  synchronized Item scopedItem(int id,boolean hidden){
@@ -324,7 +379,8 @@ final class Vault {
   return matches;
  }
  static String movedPath(String path,String from,String to){
-  return path.equals(from)||path.startsWith(from+"/")?to+path.substring(from.length()):path;
+  if(!path.equals(from)&&!path.startsWith(from+"/"))return path;
+  return to==null?"":to+path.substring(from.length());
  }
  synchronized String rename(String from,String raw)throws IOException{
   String name=folder(raw);
@@ -427,7 +483,10 @@ final class Vault {
  }
  File original(Item it){return new File(store,it.hash);}
  private static boolean matches(InputStream in,String hash,long size,BooleanSupplier active)throws IOException{
-  MessageDigest md=digest();byte[] block=new byte[131072];long count=0;
+  return matches(in,hash,size,active,new byte[131072]);
+ }
+ private static boolean matches(InputStream in,String hash,long size,BooleanSupplier active,byte[] block)throws IOException{
+  MessageDigest md=digest();long count=0;
   for(int n;active.getAsBoolean()&&(n=in.read(block))!=-1;){
    count+=n;if(count>size)return false;md.update(block,0,n);
   }
@@ -643,7 +702,7 @@ final class Vault {
   File dest=original(i);
   boolean created=!dest.isFile();
   if(created||!verified(dest,hash,f.length()))Files.move(f.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
-  try{save(x);}catch(IOException e){if(created)dest.delete();throw e;}
+  try{save(x);}catch(IOException e){if(created&&!dupe)dest.delete();throw e;}
   return new Result(i,dupe);
  }
  interface CopyTarget {OutputStream open()throws IOException;}
@@ -663,28 +722,221 @@ final class Vault {
     throw new IOException("原件校验失败，请勿使用此次导出的文件");
   }
  }
+ // Reports contain only ordinary item IDs for on-screen diagnostics, never private names.
+ interface Progress {void update(int checked,int total);}
+ static final class Report {
+  final String revision;
+  final int total;
+  final List<Integer> issues=new ArrayList<>();
+  int missing,damaged,unreadable;
+  long bytes;
+  String archive="";
+  Report(Index snapshot){revision=snapshot.revision;total=snapshot.items.size();}
+  void issue(Item item){if(!item.hidden&&issues.size()<10)issues.add(item.id);}
+  int problems(){return missing+damaged+unreadable;}
+ }
+ String revision(){return state.revision;}
+ private static void checkActive(BooleanSupplier active)throws IOException{
+  if(!active.getAsBoolean())throw new InterruptedIOException("已取消检查");
+ }
+ Report audit(boolean authorized,BooleanSupplier active,Progress progress)throws IOException{
+  Index snapshot;
+  synchronized(this){
+   if(!authorized&&hasPrivate())throw new IOException("请先验证身份");
+   snapshot=state;
+  }
+  // Every edit publishes a new Index. Hashing long videos need not block readers.
+  Report report=new Report(snapshot);
+  byte[] block=new byte[131072];
+  int checked=0;progress.update(0,report.total);
+  for(Item item:snapshot.items.values()){
+   checkActive(active);
+   File file=original(item);
+   try{
+    if(!file.isFile()){report.missing++;report.issue(item);}
+    else try(InputStream in=new FileInputStream(file)){
+     if(file.length()!=item.size||!matches(in,item.hash,item.size,active,block)){
+      report.damaged++;report.issue(item);
+     }else report.bytes+=item.size;
+    }
+   }catch(IOException|SecurityException ex){report.unreadable++;report.issue(item);}
+   checkActive(active);
+   progress.update(++checked,report.total);
+  }
+  checkActive(active);
+  if(state!=snapshot)throw new IOException("检查期间图库有变化，请重新检查");
+  return report;
+ }
+ // Only referenced folders and their ancestors may leave the device in this mode.
+ private Index ordinaryBackup()throws IOException{
+  Index view=new Index();
+  for(Item it:state.items.values())if(!it.hidden&&!it.trash){
+   view.add(it);view.folders.addAll(it.albums);
+  }
+  if(view.items.isEmpty())throw new IOException("普通图库暂无可备份的原件");
+  view.mergeCovers(state);view.normalize();
+  return view;
+ }
  synchronized void exportZip(OutputStream target)throws IOException{exportZip(target,true);}
  synchronized void exportZip(OutputStream target,boolean includePrivate)throws IOException{
-  if(!includePrivate&&hasPrivate())throw new IOException("请重新验证后导出完整备份");
-  try(ZipOutputStream out=new ZipOutputStream(new BufferedOutputStream(target))){
-   out.setLevel(0);out.putNextEntry(new ZipEntry("index.tsv"));out.write(serialize(state));out.closeEntry();
-   for(Item item:state.items.values()){
+  exportBackup(target,includePrivate,false);
+ }
+ synchronized Report exportBackup(OutputStream target,boolean authorized,boolean ordinary)throws IOException{
+  if(!ordinary&&!authorized&&hasPrivate())throw new IOException("请重新验证后导出完整备份");
+  Index snapshot=ordinary?ordinaryBackup():state;
+  MessageDigest md=digest();
+  Report report=new Report(snapshot);
+  try(ZipOutputStream out=new ZipOutputStream(new BufferedOutputStream(new DigestOutputStream(target,md)))){
+   out.setLevel(0);out.putNextEntry(new ZipEntry("index.tsv"));out.write(serialize(snapshot));out.closeEntry();
+   for(Item item:snapshot.items.values()){
     out.putNextEntry(new ZipEntry("files/"+item.hash));
     writeZipOriginal(item,out);
-    out.closeEntry();
+    out.closeEntry();report.bytes+=item.size;
    }
    out.putNextEntry(new ZipEntry("complete"));out.write(1);out.closeEntry();
+  }
+  report.archive=hex(md.digest());
+  return report;
+ }
+ // ZipInputStream stops at the last local entry, even if the ZIP directory was cut off.
+ // Retain a small raw tail (including read-ahead) and require the end record of our
+ // single-volume, comment-free ZIP or ZIP64 export. No second copy on the phone.
+ private static final class Archive extends FilterInputStream {
+  private final byte[] one=new byte[1],window=new byte[131072];
+  private final BooleanSupplier active;
+  private final MessageDigest md;
+  private long length;
+  Archive(InputStream in,BooleanSupplier active,MessageDigest md){
+   super(in);this.active=active;this.md=md;
+  }
+  @Override public int read()throws IOException{return read(one,0,1)<0?-1:one[0]&255;}
+  @Override public int read(byte[] b,int start,int size)throws IOException{
+   checkActive(active);
+   int n=in.read(b,start,Math.min(size,window.length));
+   if(n>0){
+    if(md!=null)md.update(b,start,n);
+    int pos=(int)(length%window.length),first=Math.min(window.length-pos,n);
+    System.arraycopy(b,start,window,pos,first);
+    if(first<n)System.arraycopy(b,start+first,window,0,n-first);
+    length+=n;
+   }
+   return n;
+  }
+  private long number(int back,int size){
+   long value=0;
+   for(int i=size-1;i>=0;i--)value=(value<<8)|(window[(int)((length-back+i)%window.length)]&255);
+   return value;
+  }
+  private static int u16(byte[] b,int pos){return (b[pos]&255)|((b[pos+1]&255)<<8);}
+  private static long u32(byte[] b,int pos){return u16(b,pos)|((long)u16(b,pos+2)<<16);}
+  // The inflater can read past the last entry. Replay its small read-ahead window,
+  // then read the rest of the directory directly from the same non-seekable stream.
+  private long directory(Index index)throws IOException{
+   // Providers can return a single byte per read. The first CEN name might
+   // not yet have reached the inflater when it reports the end of local entries.
+   byte[] lead=new byte[55];
+   for(int n=0;n<lead.length;){
+    int count=read(lead,n,lead.length-n);
+    if(count<0)break;
+    n+=count;
+   }
+   int size=(int)Math.min(window.length,length);
+   byte[] readAhead=new byte[size];
+   int pos=(int)((length-size)%window.length),first=Math.min(window.length-pos,size);
+   System.arraycopy(window,pos,readAhead,0,first);
+   System.arraycopy(window,0,readAhead,first,size-first);
+   int start=size-55;
+   while(start>=0){
+    if(u32(readAhead,start)==0x02014b50L&&u16(readAhead,start+28)==9&&u32(readAhead,start+42)==0&&
+       "index.tsv".equals(new String(readAhead,start+46,9,StandardCharsets.US_ASCII)))break;
+    start--;
+   }
+   if(start<0)throw new IOException("备份尾部不完整");
+   long offset=length-size+start;
+   InputStream remaining=new SequenceInputStream(new ByteArrayInputStream(readAhead,start,size-start),this);
+   DataInputStream dir=new DataInputStream(new BufferedInputStream(remaining,65536));
+   byte[] header=new byte[46],name=new byte[70],skip=new byte[4096];
+   Iterator<Item> files=index.items.values().iterator();
+   long previous=-1;
+   for(int n=0;n<index.items.size()+2;n++){
+    checkActive(active);
+    dir.readFully(header);
+    Item item=n>0&&files.hasNext()?files.next():null;
+    String expected=n==0?"index.tsv":item==null?"complete":"files/"+item.hash;
+    long at=u32(header,42),unpacked=u32(header,24);
+    if(u32(header,0)!=0x02014b50L||u16(header,28)!=expected.length()||u16(header,34)!=0||
+       (at!=0xffffffffL&&(at<=previous||at>=offset))||
+       (item!=null&&unpacked!=0xffffffffL&&unpacked!=item.size))
+     throw new IOException("备份目录异常");
+    if(at!=0xffffffffL)previous=at;
+    dir.readFully(name,0,expected.length());
+    if(!expected.equals(new String(name,0,expected.length(),StandardCharsets.US_ASCII)))throw new IOException("备份目录异常");
+    for(int extra=u16(header,30)+u16(header,32);extra>0;extra-=skip.length)dir.readFully(skip,0,Math.min(extra,skip.length));
+   }
+   long footer=0;
+   for(int n;(n=dir.read(skip))!=-1;){
+    footer+=n;
+    if(footer>98)throw new IOException("备份尾部不完整");
+   }
+   if(footer!=22&&footer!=98)throw new IOException("备份尾部不完整");
+   return offset;
+  }
+  private boolean complete(int entries,long directoryOffset){
+   if(length<22||number(22,4)!=0x06054b50L||number(18,4)!=0||number(2,2)!=0)return false;
+   long count=number(12,2),bytes=number(10,4),offset=number(6,4),end=length-22;
+   if(number(14,2)!=count)return false;
+   if(count==65535||bytes==0xffffffffL||offset==0xffffffffL){
+    if(length<98||number(42,4)!=0x07064b50L||number(38,4)!=0||number(34,8)!=length-98||number(26,4)!=1||
+       number(98,4)!=0x06064b50L||number(94,8)!=44||number(82,8)!=0||number(74,8)!=entries)return false;
+    count=number(66,8);bytes=number(58,8);offset=number(50,8);end=length-98;
+   }
+   return count==entries&&bytes>=46L*entries&&offset>0&&offset==directoryOffset&&offset==end-bytes;
+  }
+  void finish(ZipInputStream zip,Index index)throws IOException{
+   ZipEntry e=zip.getNextEntry();
+   if(e==null||!"complete".equals(e.getName())||zip.read()!=1||zip.read()!=-1||zip.getNextEntry()!=null)
+    throw new IOException("备份结束标记异常");
+   long offset=directory(index);
+   checkActive(active);
+   if(!complete(index.items.size()+2,offset))throw new IOException("备份尾部不完整");
+  }
+ }
+ private static Index readBackup(ZipInputStream zip)throws IOException{
+  ZipEntry e=zip.getNextEntry();
+  if(e==null||!"index.tsv".equals(e.getName()))throw new IOException("请选择拾光导出的 ZIP 文件");
+  return parse(zip);
+ }
+ private static void expectOriginal(ZipInputStream zip,Item item)throws IOException{
+  ZipEntry e=zip.getNextEntry();
+  if(e==null||!e.getName().equals("files/"+item.hash))throw new IOException("备份不完整");
+ }
+ static Report verifyBackup(InputStream source,BooleanSupplier active,Progress progress)throws IOException{
+  MessageDigest md=digest();
+  Archive raw=new Archive(source,active,md);
+  try(ZipInputStream in=new ZipInputStream(new BufferedInputStream(raw,65536))){
+   Index incoming=readBackup(in);
+   Report report=new Report(incoming);
+   byte[] block=new byte[131072];
+   int checked=0;progress.update(0,report.total);
+   for(Item item:incoming.items.values()){
+    checkActive(active);
+    expectOriginal(in,item);
+    if(!matches(in,item.hash,item.size,active,block))throw new IOException("备份原件校验失败");
+    report.bytes=Math.addExact(report.bytes,item.size);
+    progress.update(++checked,report.total);
+   }
+   raw.finish(in,incoming);report.archive=hex(md.digest());
+   return report;
   }
  }
  synchronized int importZip(InputStream source)throws IOException{
   Map<File,Item> pending=new LinkedHashMap<>();
   List<File> created=new ArrayList<>();boolean saved=false;
-  try(ZipInputStream in=new ZipInputStream(new BufferedInputStream(source))){
-   ZipEntry e=in.getNextEntry();
-   if(e==null||!"index.tsv".equals(e.getName()))throw new IOException("请选择拾光导出的 ZIP 文件");
-   Index incoming=parse(in),x=edit();x.folders.addAll(incoming.folders);int count=0;
+  Archive raw=new Archive(source,()->true,null);
+  try(ZipInputStream in=new ZipInputStream(new BufferedInputStream(raw,65536))){
+   Index incoming=readBackup(in),x=edit();x.folders.addAll(incoming.folders);int count=0;
    for(Item i:incoming.items.values()){
-    e=in.getNextEntry();if(e==null||!e.getName().equals("files/"+i.hash))throw new IOException("备份不完整");
+    expectOriginal(in,i);
     File dest=original(i);boolean exists=verified(dest,i.hash,i.size);
     if(exists){
      if(!matches(in,i.hash,i.size,()->true))throw new IOException("备份校验失败");
@@ -702,7 +954,7 @@ final class Vault {
     else if(k.hidden==i.hidden)k=x.withMediaSuffix(k,i.name);
     k.merge(i);k.trash&=i.trash;
    }
-   e=in.getNextEntry();if(e==null||!e.getName().equals("complete")||in.read()!=1||in.read()!=-1)throw new IOException("备份中断，无法恢复");
+   raw.finish(in,incoming);
    x.mergeCovers(incoming);
    // Even repairs to existing entries must wait for all payloads and the final marker.
    for(Map.Entry<File,Item> entry:pending.entrySet()){

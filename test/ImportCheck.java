@@ -78,6 +78,9 @@ public final class ImportCheck {
   check("游记".equals(Vault.movedPath("旅行","旅行",target)),"exact draft path");
   check(db.item(1).albums.contains(Vault.movedPath("旅行/夏天/海岛","旅行",target)),"nested draft path");
   check("资料/游记/未创建".equals(Vault.movedPath("旅行/未创建","旅行","资料/游记")),"planned child draft");
+  for(String draft:new String[]{"旅行","旅行/计划中"})
+   check(Vault.movedPath(draft,"旅行",null).isEmpty(),"deleted folder draft reused");
+  check("旅行社".equals(Vault.movedPath("旅行社","旅行",null)),"deleted unrelated draft");
   for(String otherPath:new String[]{"旅行社/海岛","其他/旅行",""})
    check(otherPath.equals(Vault.movedPath(otherPath,"旅行",target)),"unrelated draft changed");
   System.out.println("Draft path follows renamed folder, descendants and planned child only");

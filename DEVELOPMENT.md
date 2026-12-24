@@ -1,8 +1,24 @@
-# 拾光 1.8.11 开发与测试记录
+# 拾光 1.9.0 开发与测试记录
 
 返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
 
-本版本沿用原包名 app.shiguang.local，versionCode 为 20。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+本版本沿用原包名 app.shiguang.local，versionCode 为 22。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.9.0 数据安全中心、验证与隐私
+
+- 设置和备份菜单共用安全中心。普通图库概览排除隐私和回收站。完整导出流关闭后才在本机记录时间、目录摘要和 ZIP 摘要。验证时单独计算整个输入流的摘要，只有匹配才关联上次完整导出。普通范围导出不会替换该记录。
+- Vault.audit 在已发布的目录快照上逐项读取原件，核对大小和 SHA-256。包含隐私时先请求系统验证。仅将前十项普通异常的 ID 用于当次报告，本机历史不保存原件名与路径。检查期间变更目录会舍弃本次结果。
+- Vault.verifyBackup 按拾光导出的顺序验证 ZIP，不写入图库或暂存原件。与合并恢复共用索引解析、文件顺序和尾部检查。Archive 保留 128 KiB 预读窗口，流式核对中央目录条目、偏移和结束记录，包括 ZIP64。仅支持拾光生成的单卷无注释 ZIP，重新打包的文件可能无法识别。校验无法确认来源，恢复前仍应核对来源。
+- 普通范围 ZIP 从未删除的非隐私原件重建所用收藏夹树，按范围过滤排序和封面。保留这些原件的标签、备注和分类。完整 ZIP 仍包含隐私与回收站。两种 ZIP 都没有加密。
+- 全局防截屏由 Main 与 Player 分别应用 FLAG_SECURE，独立于应用锁。敏感操作调用 DeviceCheck。离开检查页面会取消任务，后台切换关闭报告。使用应用内验证的功能依赖设备已启用安全锁屏。
+- 真机验收需覆盖系统文件提供方、返回前台重锁、取消身份验证、显示录制限制、相机及双机迁移。JVM、浏览器模拟接口和构建检查不能替代真机验收。
+
+## 1.8.12 目录恢复与导入修复
+
+- 本机保存目录时，在首行追加 SHA-256 字段。校验覆盖原始 Shiguang/3 头和全部记录。旧版裸目录仍可读取，第一次成功写入后启用新格式。用于 ZIP 和换机的索引格式保持不变。
+- 原子替换主目录前先使旧副本失效，以免将已删除或已移入隐私收藏的条目回滚至之前的状态。提交成功后尝试写一份同版本目录副本。副本写入失败不撤销主目录，下次保存时重试。主目录丢失或不通过校验时只使用校验通过的副本恢复。原件仍在而两份目录均不可用时停止打开。副本只覆盖元数据，不替代原件备份，也不用于抵御人为篡改。
+- 已有项目重新导入修复缺失原件后，若更新分类失败，保留内容相符的修复文件。未能登记的新文件仍会清理。见 test/RecoveryCheck.java。
+- 收藏夹删除后标记相关选图草稿的原目标失效。保留待导入文件与标签，重新选择位置后再导入。分享和选图时校验新建路径和重名。在未分类大图连续归类和删除时保留浏览顺序。见 test/ImportCheck.java、test/journey.cjs 和 test/phone.cjs。
 
 ## 1.8.11 大图加入收藏夹
 
@@ -117,7 +133,7 @@ DeviceLibrary 仅在用户打开应用内选图页后读取已授权的 MediaSto
 
 ## 隐私与兼容
 
-索引格式 Shiguang/3 读取 Shiguang/1 和 Shiguang/2。新增 H 记录表示受保护项目，原件继续按 SHA-256 存放。两部手机在迁移前建议先升级到 1.8.11。隐私属性在合并时取并集，普通重复导入不会改变隐私项目或其回收站状态。普通收藏夹名称仍可见。完整 ZIP 包含隐私项目和两类回收站，未加密。手机迁移保留隐私标记并跳过回收站。电脑网页直传使用局域网 HTTP，无法读取隐私项目。
+索引格式 Shiguang/3 读取 Shiguang/1 和 Shiguang/2。新增 H 记录表示受保护项目，原件继续按 SHA-256 存放。两部手机在迁移前建议先升级到 1.9.0。隐私属性在合并时取并集，普通重复导入不会改变隐私项目或其回收站状态。普通收藏夹名称仍可见。完整 ZIP 包含隐私项目和两类回收站，未加密。手机迁移保留隐私标记并跳过回收站。电脑网页直传使用局域网 HTTP，无法读取隐私项目。
 
 DeviceCheck 在 Android 11 及以上使用系统生物识别或锁屏凭据，旧版使用系统锁屏验证。相关文档见 [Android 身份验证](https://developer.android.com/identity/sign-in/biometric-auth)。应用锁默认关闭，PrivateGallery 为单独且不导出的验证页面。使用窗口截图保护、退到后台重锁及按范围过滤的原件读取。此功能不提供独立文件加密。系统锁屏凭据和生物特征均由 Android 管理。
 
@@ -142,7 +158,12 @@ test/Check.java 及 test/transfer.cjs 在 JVM 中运行相同的 Vault 和 Trans
 ```powershell
 New-Item -ItemType Directory -Path scratch -Force
 Copy-Item test/boat.jpg scratch/boat.jpg
-javac --release 8 -encoding UTF-8 -d scratch/classes src/Vault.java src/Transfer.java src/Comparison.java src/PreviewCache.java test/Check.java test/Privacy.java
+javac --release 8 -encoding UTF-8 -d scratch/classes src/Vault.java src/Transfer.java src/Comparison.java src/PreviewCache.java test/Check.java test/Privacy.java test/RecoveryCheck.java test/RoundTrip.java test/SafetyCheck.java
+java -cp scratch/classes app.shiguang.local.SafetyCheck scratch
+java -Xmx24m -cp scratch/classes app.shiguang.local.SafetyCheck scratch large
+java -Xmx256m -cp scratch/classes app.shiguang.local.SafetyCheck scratch zip64
+java -cp scratch/classes app.shiguang.local.RecoveryCheck scratch
+java -Xmx128m -cp scratch/classes app.shiguang.local.RoundTrip scratch
 javac --release 8 -encoding UTF-8 -cp "scratch/classes;lib/zxing-core-3.5.3.jar" -d scratch/classes src/Migration.java src/QR.java test/MoveCheck.java
 java -cp "scratch/classes;lib/zxing-core-3.5.3.jar" app.shiguang.local.MoveCheck scratch
 java -cp scratch/classes app.shiguang.local.Privacy scratch
@@ -152,6 +173,7 @@ java -cp "scratch/classes;lib/zxing-core-3.5.3.jar" app.shiguang.local.OriginalC
 node test/transfer.cjs scratch
 node test/phone.cjs scratch
 node test/settings.cjs scratch
+node test/safety.cjs scratch
 node test/picker.cjs scratch
 node test/months.cjs scratch
 node test/experience.cjs scratch
@@ -171,7 +193,7 @@ java -cp "scratch/classes;lib/zxing-core-3.5.3.jar;$platform" app.shiguang.local
 
 MoveCheck 在同一 JVM 的两个独立资料库间通过回环套接字测试迁移、二次确认、传输中断和续传、空文件、完整性检查、去重、损坏回滚、重复迁移和旋转二维码识别。实际手机的摄像头、系统分享、安装和跨设备网络仍需实测。
 
-另有旧版兼容测试。将 1.1.0 的 src/Vault.java 放入 scratch/legacy-src 中，在一个全新的测试目录执行以下命令。请勿对现有个人图库执行测试。
+另有旧版兼容测试。将 1.0.0 或 1.1.0 的 src/Vault.java 放入 scratch/legacy-src 中，在一个全新的测试目录执行以下命令。请勿对现有个人图库执行测试。
 
 ```powershell
 javac --release 8 -encoding UTF-8 -d scratch/legacy scratch/legacy-src/Vault.java test/Legacy.java
@@ -180,6 +202,6 @@ javac --release 8 -encoding UTF-8 -d scratch/classes src/Vault.java test/Upgrade
 java -cp scratch/classes app.shiguang.local.Upgrade scratch/fixture
 ```
 
-使用同样方法分别测试 1.2.0、1.5.0、1.6.0、1.7.0、1.8.0、1.8.1、1.8.2、1.8.3、1.8.4、1.8.5、1.8.6、1.8.7、1.8.8、1.8.9 和 1.8.10，在单独目录中用旧版 Vault 和 test/Legacy12.java 生成资料库，再使用当前 Vault 和 test/Upgrade12.java 读取同一测试目录。测试比较升级、ZIP 恢复和移入移出隐私收藏夹前后的元数据。test/Privacy.java 包含 JPEG 重压缩及缩小、普通和隐私数据隔离、备份授权和清理缓存的验证。test/settings.cjs 使用模拟接口和真实前端，不会调用安卓生物识别硬件。
+使用同样方法分别测试 1.2.0、1.3.0、1.4.0、1.5.0、1.6.0、1.7.0、1.8.0、1.8.1、1.8.2、1.8.3、1.8.4、1.8.5、1.8.6、1.8.7、1.8.8、1.8.9、1.8.10 和 1.8.11，在单独目录中用旧版 Vault 和 test/Legacy12.java 生成资料库，再使用当前 Vault 和 test/Upgrade12.java 读取同一测试目录。测试比较升级、ZIP 恢复和移入移出隐私收藏夹前后的元数据。test/Privacy.java 包含 JPEG 重压缩及缩小、普通和隐私数据隔离、备份授权和清理缓存的验证。test/settings.cjs 使用模拟接口和真实前端，不会调用安卓生物识别硬件。
 
 图标包含 Lucide 图标，许可信息附在 assets/index.html 末尾。

@@ -2,15 +2,40 @@
 
 一款把照片、视频和文件留在手机上的 Android 图库。平时按收藏夹和标签整理，换机时让两部手机直接传输原件和分类。无需注册账号。
 
-**Android 8.0+**  ·  [下载 APK](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk)  ·  [版本说明与校验值](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11)  ·  [使用说明](使用说明.txt)  ·  [构建与测试](DEVELOPMENT.md)  ·  [自定义许可](LICENSE)
+A local-first Android gallery for photos, videos and files. Organize media offline and transfer your library directly between phones. No account required.
+
+**Android 8.0+**　·　[使用说明](使用说明.txt)　·　[构建与测试](DEVELOPMENT.md)　·　[自定义许可](LICENSE)
+
+## 下载安装
+
+| 版本 | APK | 适用范围 |
+| --- | --- | --- |
+| [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
+| [1.9.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.9.0) | [下载 1.9.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.0/ZeGallery-1.9.0.apk) | 试用数据安全中心、备份验证和隐私保护 |
+
+> **1.9.0 尚未在安卓真机上完成测试。** 已通过 JVM、浏览器模拟接口和 APK 签名检查。系统验证、防截屏、覆盖安装、系统文件读写和双机换机仍待实测。重要原件请先另存可读取的副本。详见[本次测试范围与已知限制](docs/v1.9.0.md)。
+
+## 界面预览
 
 <p align="center">
-  <img src="docs/months.png" height="355" alt="按月预览手机相册">
-  <img src="docs/filing.png" height="355" alt="在大图上选择收藏夹">
-  <img src="docs/migration.png" height="355" alt="从旧手机迁移到新手机">
+  <img src="docs/gallery.png" width="23%" alt="按日期浏览图库">
+  <img src="docs/albums.png" width="23%" alt="整理收藏夹">
+  <img src="docs/months.png" width="23%" alt="按月预览手机相册">
+  <img src="docs/filing.png" width="23%" alt="在大图上选择收藏夹">
 </p>
 
-<p align="center">按月选图　·　边看边整理　·　手机换机</p>
+<p align="center">图库　·　收藏夹　·　按月选图　·　大图归类</p>
+
+<p align="center">
+  <img src="docs/player.png" width="23%" alt="选择视频播放速度">
+  <img src="docs/safety.png" width="23%" alt="数据安全中心">
+  <img src="docs/privacy.png" width="23%" alt="隐私保护开关">
+  <img src="docs/migration.png" width="23%" alt="从旧手机迁移到新手机">
+</p>
+
+<p align="center">视频播放　·　数据安全中心　·　隐私保护　·　手机换机</p>
+
+以上为应用页面在模拟环境中的预览。示例文件、检查记录和开关状态均为演示数据。
 
 ## 功能
 
@@ -20,13 +45,19 @@
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「＋ → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。
 
+### 1.9.0 预发布版新增功能
+
+- 在「设置 → 数据安全中心」检查本机原件，或只读验证一份已导出的 ZIP。导出与读回验证分别记录。
+- 可选择完整备份或仅备份普通图库。后者会排除隐私收藏、回收站及未使用的收藏夹，保留普通原件的标签和备注。
+- 在「设置 → 隐私保护」可启用全局防截屏和敏感操作验证，也能清除未提交的导入草稿与浏览位置。
+
 ## 使用前请留意
 
-在手机上打开 [ZeGallery 1.8.11 安装包](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk)，安装后应用名称为「拾光」。使用原签名旧版的用户可直接选择更新。若提示签名冲突，请保留旧版和数据。
+安装后应用名称为「拾光」。使用原签名旧版的用户可尝试直接更新。若提示签名冲突，请保留旧应用，勿卸载或清除数据。
 
 应用把原件保存在本机私有目录，不会自动同步到云端。手机丢失、损坏，或卸载应用、清除应用数据后，只有其他副本或备份才能用于恢复。换机后请先核对新手机的原件和分类。
 
-电脑直传采用局域网 HTTP，请在可信网络中使用并在完成后关闭。完整 ZIP 包括隐私项目和回收站内容，文件未加密，请妥善保管。
+电脑直传采用局域网 HTTP，请在可信网络中使用并在完成后关闭。完整 ZIP 包括隐私项目和回收站内容。两种备份均未加密，请妥善保管。隐私收藏使用系统身份验证，原件未单独加密。
 
 ## 从源码构建
 
@@ -38,7 +69,7 @@
 
 输出文件为 `build/Shiguang.apk`。首次构建会在 `signing/` 生成自己的签名和密码。请妥善保管，切勿提交。自行构建的 APK 通常无法覆盖原发布版。遇到签名冲突时请先保留旧应用及其数据。
 
-[开发记录](DEVELOPMENT.md)列出了测试命令。上图来自模拟界面，使用生成的示例图片。测试数据不包含个人图库。
+[开发记录](DEVELOPMENT.md)列出了测试命令。如需[反馈问题](https://github.com/xulinze-zyf/ZeGallery/issues)，请说明机型、系统版本和操作步骤，避免上传私人照片、配对码或备份文件。
 
 ## 使用许可
 
@@ -53,6 +84,6 @@ This project is source-available under a [custom license](LICENSE). Commercial u
 | 组件 | 用途 | 原许可 |
 | --- | --- | --- |
 | [ZXing Core 3.5.3](https://github.com/zxing/zxing) | 二维码生成及识别 | [Apache 2.0](lib/Apache-2.0.txt) · [声明](assets/ZXing-NOTICE.txt) |
-| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L2724) |
+| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L2898) |
 
 这些第三方组件仍按各自的许可使用。

@@ -67,6 +67,11 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   const grip=await page.locator('#dateHandle').boundingBox();
   const last=await btn('pick:p4').boundingBox();assert(grip.x>=last.x+last.width-1,'time rail overlaps thumbnails');
   await slide(grip.x+12,grip.y+18,0,242);
+  // Position writes are debounced after the browser delivers its last scroll event.
+  await page.waitForFunction(()=>{
+   const saved=JSON.parse(localStorage.position||'null'),top=document.querySelector('#pickScroll').scrollTop;
+   return top>6000&&saved&&saved.top===top&&Array.isArray(saved.point);
+  });
   const pos=await page.evaluate(()=>({top:document.querySelector('#pickScroll').scrollTop,point:JSON.parse(localStorage.position).point}));
   assert(pos.top>6000);assert.equal((await selected()).length,4);
   await click('close');await page.evaluate(()=>{localStorage.newer=1});
@@ -135,13 +140,27 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   await reopenDraft();
   if(await page.evaluate(()=>picker.month!==null))issues.push('stale month opened empty grid');
   if(await page.evaluate(()=>picker.dest!==''||picker.tags!=='假期'||picker.selected.size!==1))issues.push('draft retained deleted folder');
-  await click('resumeDraft');await click('classify');await page.selectOption('#pickTarget',':new');
+  await click('resumeDraft');await click('close');await reopenDraft();
+  assert(await page.evaluate(()=>picker.missingDest&&picker.tags==='假期'&&picker.selected.size===1),'missing folder warning disappeared after closing the draft');
+  await page.evaluate(()=>window.result=null);
+  await click('resumeDraft');await click('pickSubmit');
+  assert(await page.locator('#pickClassForm').count(),'import ran without confirming a missing destination');
+  assert(!await page.evaluate(()=>window.result),'unconfirmed import');
+  await page.selectOption('#pickTarget',':new');
+  await page.fill('#newPickFolder',' 猫咪 ');await page.locator('#pickClassForm button[type=submit]').click();
+  assert(await page.locator('#pickClassForm').isVisible(),'new path silently merged into an existing folder');
   await page.fill('#newPickFolder','旅行/新计划');await page.locator('#pickClassForm button[type=submit]').click();
   await click('close');await page.reload();await reopenDraft();
   assert.equal(await page.evaluate(()=>picker.dest),'旅行/新计划');
   await click('resumeDraft');await click('systemMedia');
   assert.deepEqual(await page.evaluate(()=>chose),['旅行/新计划',true,'假期']);
   await reopenDraft();assert.equal((await selected()).length,1);
+  await click('dropDraft');await click('close');
+  await page.evaluate(()=>{
+   const [id,name,bucket,album,date,seconds,taken,bytes]=media[30];
+   localStorage.draft=JSON.stringify({v:1,dest:'猫咪',missingDest:true,newTarget:false,tags:'保留',picks:[[id,date,name,bytes,taken,seconds,bucket]]});
+  });
+  await reopenDraft();assert(await page.evaluate(()=>picker.missingDest&&picker.dest===''&&picker.tags==='保留'));
   await click('dropDraft');await click('close');
   await open();await click('pick:pnew0');await click('classify');await page.selectOption('#pickTarget',':new');
   await page.fill('#newPickFolder','海边/计划中');await page.fill('#pickTags','未提交 标签');
