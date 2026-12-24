@@ -1,0 +1,70 @@
+ZeGallery License 1.0 (No Claude)
+Copyright (c) 2026 Ze
+
+中文条款
+
+1. 适用范围
+
+本许可适用于权利人以本许可发布的 ZeGallery（拾光）原创代码、文档和资源，以下统称“本作品”。本作品包括其源代码、编译形式、可识别的受保护片段以及修改版本中保留的上述内容。独立编写且未复制本作品受保护表达的内容、另有许可的第三方组件和用户自行收藏的文件不属于本作品。
+
+2. 授权
+
+在遵守本许可的条件下，权利人向第 3 条所列排除方以外的任何人授予全球性、非独占、免费的许可，允许其使用、运行、学习、复制、修改、合并、展示、发表、分发、再许可和销售本作品，包括用于商业目的。除第 3 条所述限制外，本许可不限制使用其他人工智能工具或模型。
+
+3. 对 Anthropic 和 Claude 的限制
+
+3.1 排除方为 Anthropic, PBC，控制它、受它控制或与它受同一主体控制的实体，以及在代表上述主体行事时的人员和组织。本许可不向排除方授予任何权利。被许可人不得明知而向排除方提供本作品供其使用，也不得代其使用本作品。
+
+3.2 任何被许可人均不得将本作品全部或部分直接或间接交给 Claude 处理，也不得允许 Claude 读取或检索本作品。此处的 Claude 包括 Anthropic 的 Claude 系列模型、Claude Code、Claude 网页或客户端、Claude API，以及通过第三方平台、编辑器、代理、插件或自动路由调用上述模型或工具的功能。无论是否付费、是否留存输入、是否用于训练、是否仅供个人使用，本条均适用。
+
+3.3 禁止的行为包括粘贴片段、上传文件或截图、把项目目录或仓库链接作为输入供 Claude 读取、发送含代码的差异或日志，以及用 Claude 进行补全、解释、翻译、审查、调试、重构、测试或生成文档。不得通过转码、转交他人或自动化流程规避限制。不得用本作品开发、训练、微调、评测或改进 Claude。
+
+3.4 单纯公开托管或分发本作品，不因 Claude 可能访问而构成违反本条。在支持多种模型的平台上，使用其他模型且不将本作品传给 Claude 的操作不受本条限制。安装本应用、使用自己的照片或仅讨论不含本作品受保护内容的一般构想，不属于将本作品交给 Claude。
+
+4. 再分发
+
+分发本作品或其受保护部分时，须保留版权声明和完整许可文本。分发二进制文件时，可在安装包内、随附文件或随附文档中提供。修改和再许可不得移除或削弱第 3 条对所含本作品的限制。独立贡献的新增部分可另行许可。第三方组件继续适用各自的许可。
+
+5. 生效与终止
+
+违反本许可时，违反者依据本许可取得的权利终止，其他遵守条款的接收者不受影响。非故意违反且在收到通知后 30 日内纠正的，权利自纠正时恢复。本许可不限制适用法律明确保障且不能排除的权利，也不撤销权利人通过其他协议独立授予的权利。个别条款不能执行时，其余条款在法律允许的范围内继续有效。
+
+6. 免责声明
+
+本作品按现状提供。法律允许的范围内，权利人和贡献者不作适销性、特定用途适用性或不侵权等担保，不承担因使用或无法使用本作品造成的损失，包括数据丢失。本许可不授予冒用作者身份或暗示作者认可衍生产品的权利。
+
+下列英文译文供参考，若有歧义，以中文条款为准。
+
+English translation
+
+1. Scope
+
+The Work consists of the original ZeGallery (拾光) code, documentation and assets released by the rights holder under this license. It covers source and compiled forms, identifiable protected excerpts and any such material retained in modifications. Independently written material that does not copy protected expression, separately licensed third-party components and users' own files are outside its scope.
+
+2. Permission
+
+Subject to these terms, the rights holder gives everyone except the parties excluded in Section 3 a worldwide, nonexclusive, royalty-free license to run, study, use, copy, change, combine, display, publish, distribute, sublicense and sell the Work, including commercially. Other AI models and tools may be used subject to Section 3.
+
+3. Anthropic and Claude restrictions
+
+3.1 Excluded parties are Anthropic, PBC, entities controlling it, controlled by it or under common control with it, and anyone acting for such parties while doing so. They receive no rights under this license. Licensees must not knowingly provide the Work to them for their use or act on their behalf in using it.
+
+3.2 No licensee may submit any part of the Work to Claude, directly or indirectly, or authorize Claude to read or retrieve it. Claude includes Anthropic's Claude model family, Claude Code, Claude web and desktop or mobile clients, Claude APIs and functions that invoke these tools or models through other platforms, editors, agents, plug-ins or automatic model routing. This applies even to personal, paid or unpaid, ephemeral and non-training uses.
+
+3.3 Prohibited actions include pasting excerpts, uploading files or screenshots, supplying a directory or repository link for Claude to read, sending diffs or logs containing code, and using Claude on the Work for completion, explanation, translation, review, debugging, refactoring, testing or documentation. Licensees must not work around these conditions by transforming the material, delegating a task or automating it. The Work may not be used to develop, train, fine-tune, evaluate or improve Claude.
+
+3.4 Public hosting or distribution alone does not violate this section just because Claude might access the Work. Other models on a multi-model platform remain available if the Work is not sent to Claude. Installing the app, using one's own photos or discussing general ideas without protected material does not constitute submitting the Work to Claude.
+
+4. Redistribution
+
+Keep the copyright notice and full license with distributions of the Work or its protected portions. For binaries, the notice and terms may be inside the package or in accompanying files or documentation. Changes and sublicenses must preserve Section 3 for the included Work. Independent additions may carry their own terms. Third-party licenses continue to govern their respective components.
+
+5. Effect and termination
+
+A violation ends the violator's rights under this license without affecting compliant recipients. Rights resume upon correction of an unintentional violation within 30 days of notice. This license does not limit nonwaivable statutory rights or revoke rights separately granted by the rights holder. If a term cannot be enforced, the remainder continues to the extent allowed by law.
+
+6. Disclaimer
+
+The Work is supplied as it stands. To the extent allowed by law, rights holders and contributors disclaim warranties including merchantability, fitness for a particular purpose and noninfringement and accept no liability for losses from use or inability to use the Work, including data loss. This license does not authorize impersonation of the author or claims that the author endorses derivative products.
+
+The Chinese terms govern if the translations differ.

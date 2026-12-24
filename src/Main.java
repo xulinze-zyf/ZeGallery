@@ -1,0 +1,759 @@
+package app.shiguang.local;
+
+import android.app.*;
+import android.os.*;
+import android.view.*;
+import android.webkit.*;
+import android.content.*;
+import android.net.*;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import android.graphics.*;
+import android.media.*;
+import android.widget.*;
+import java.io.*;
+import java.net.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+public class Main extends Activity {
+ private static final String SITE="https://shiguang.invalid/";
+ private final ExecutorService work=Executors.newSingleThreadExecutor();
+ private WebView web;
+ private Vault vault;
+ private volatile Transfer lan;
+ private volatile Migration moving;
+ private volatile int moveSeq;
+ private volatile boolean active=false;
+ private volatile int transferRequest;
+ private String folder="",documentTags="",installedVersion="";
+ private List<Uri> incoming=Collections.emptyList();
+ private int shareId;
+ private int exportId=Integer.MIN_VALUE;
+ private static Vault shared;
+ private static synchronized Vault library(File base)throws IOException{
+  if(shared==null)shared=new Vault(base);
+  return shared;
+ }
+ private final boolean privateView=this instanceof PrivateGallery;
+ private static final Object thumbnails=new Object();
+ private SharedPreferences prefs;
+ private DeviceCheck check;
+ private LinearLayout curtain;
+ private volatile boolean guarded;
+ private boolean loaded,wasAway,askOnResume,allowBackup;
+ private String pendingTicket;
+ private volatile int comparisonGeneration;
+ private volatile boolean scanning;
+ private boolean protectedView(){return privateView||prefs.getBoolean("locked",false);}
+ private final ExecutorService checks=Executors.newSingleThreadExecutor();
+ private volatile DeviceLibrary device;
+ private boolean browsing,askingAccess,resumed;
+ private int mediaGeneration;
+ private String mediaDestination="";
+ private void cancelQuery(){
+  DeviceLibrary prior=device;device=null;
+  if(prior!=null)prior.close();
+ }
+ private void closeMedia(){
+  browsing=false;cancelQuery();guardWindow();
+ }
+ private void refreshDevice(){
+  if(!browsing||askingAccess||!active||!resumed||guarded||!alive)return;
+  cancelQuery();
+  final int access=DeviceLibrary.access(this);
+  if(access==0){post("pickerDenied()");return;}
+  DeviceLibrary source=new DeviceLibrary(++mediaGeneration,getContentResolver());
+  device=source;
+  post("pickerLoading("+source.generation+")");
+  work.execute(()->{
+   try{
+    source.scan();
+    ui.post(()->{
+     if(alive&&active&&!guarded&&device==source&&source.ready)
+      web.evaluateJavascript("pickerReady("+source.generation+","+source.size()+","+access+","+source.someFailed+")",null);
+    });
+   }catch(OperationCanceledException ignored){}
+   catch(RuntimeException|OutOfMemoryError e){
+    ui.post(()->{if(device==source){cancelQuery();post("pickerUnavailable()");}});
+   }
+  });
+ }
+ @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+  super.onRequestPermissionsResult(code,permissions,results);
+  if(code==DeviceLibrary.REQUEST){askingAccess=false;refreshDevice();}
+ }
+ private void importSelection(int generation,String json,String target,String tags){
+  DeviceLibrary source=device;
+  if(!active||guarded||!browsing||source==null||!source.ready||source.generation!=generation||DeviceLibrary.access(this)==0){
+   post("pickerStale()");return;
+  }
+  Map<Uri,DeviceLibrary.Entry> selection=new LinkedHashMap<>();
+  try{
+   JSONArray keys=new JSONArray(json);
+   for(int i=0;i<keys.length();i++){
+    DeviceLibrary.Entry entry=source.selected(keys.getString(i));
+    if(entry==null){post("pickerStale()");return;}
+    selection.put(entry.uri(),entry);
+   }
+  }catch(JSONException e){post("pickerStale()");return;}
+  if(selection.isEmpty()){post("pickerStale()");return;}
+  try{
+   target=Vault.folder(target);Vault.labels(tags);
+  }catch(IOException invalid){post("pickerInvalid("+Vault.quote(invalid.getMessage())+")");return;}
+  closeMedia();post("pickerAccepted()");
+  importFiles(new ArrayList<>(selection.keySet()),target,tags,selection);
+ }
+ private void guardWindow(){
+  if(protectedView()||guarded||browsing||moving!=null||lan!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+ }
+ private void colors(boolean dark){
+  int color=dark?0xff11151c:Color.WHITE;
+  getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+  getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+  web.setBackgroundColor(color);
+ }
+ private void lock(){
+  if(web==null)return;
+  guarded=true;guardWindow();
+  web.setVisibility(View.INVISIBLE);
+  curtain.setVisibility(View.VISIBLE);
+  askOnResume=true;
+ }
+ private void unlock(){
+  if(!active||!guarded||check.running())return;
+  askOnResume=false;
+  check.request(privateView?"验证后查看隐私收藏夹":"验证后打开拾光",()->{
+   guarded=false;guardWindow();curtain.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);
+   if(!loaded){loaded=true;web.loadUrl(SITE);}
+   else{
+    post("afterUnlock()");
+    if(!incoming.isEmpty())post("offerShare("+shareId+","+incoming.size()+")");
+   }
+   deliverTicket();refreshDevice();
+  },()->{});
+ }
+ private void deliverTicket(){
+  if(guarded||!active||pendingTicket==null)return;
+  post("scanned("+Vault.quote(pendingTicket)+")");pendingTicket=null;
+ }
+ private void challenge(String why,Runnable verified,Runnable cancelled){
+  if(!active||guarded||check.running()){cancelled.run();return;}
+  wasAway=false;
+  check.request(why,()->{
+   if(wasAway){curtain.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);}
+   wasAway=false;verified.run();
+  },()->{
+   if(wasAway&&protectedView())lock();
+   wasAway=false;cancelled.run();
+  });
+ }
+ private void createViews(){
+  FrameLayout root=new FrameLayout(this);
+  web=new WebView(this);web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+  web.setSaveEnabled(false);
+  root.addView(web,new FrameLayout.LayoutParams(-1,-1));
+  curtain=new LinearLayout(this);curtain.setOrientation(LinearLayout.VERTICAL);curtain.setGravity(Gravity.CENTER);
+  boolean night=prefs.getBoolean("dark",false);
+  curtain.setBackgroundColor(night?0xff11151c:0xfff4f7fc);
+  TextView title=new TextView(this);title.setText(privateView?"隐私收藏夹":"拾光已锁定");title.setTextSize(25);title.setTextColor(night?Color.WHITE:0xff182136);
+  TextView caption=new TextView(this);caption.setText("使用手机锁屏验证身份");caption.setTextSize(15);caption.setTextColor(night?0xffaebbd0:0xff53647a);
+  int d=Math.round(getResources().getDisplayMetrics().density*16);
+  caption.setPadding(0,d/2,0,2*d);
+  Button button=new Button(this);button.setText("验证并打开");button.setTextColor(Color.WHITE);button.setTextSize(16);
+  android.graphics.drawable.GradientDrawable shape=new android.graphics.drawable.GradientDrawable();shape.setColor(0xff1468e5);shape.setCornerRadius(d);button.setBackground(shape);
+  button.setOnClickListener(v->unlock());
+  curtain.addView(title);curtain.addView(caption);curtain.addView(button,new LinearLayout.LayoutParams(d*12,d*3));
+  root.addView(curtain,new FrameLayout.LayoutParams(-1,-1));
+  curtain.setVisibility(View.GONE);setContentView(root);
+  colors(prefs.getBoolean("dark",false));
+ }
+ private Vault.Item allowedItem(int id){return vault.scopedItem(id,privateView);}
+ private void verifyScope(int[] ids)throws IOException{
+  for(int id:ids)if(allowedItem(id)==null)throw new IOException("文件已改变，请重新选择");
+ }
+ private void selectExport(int id,boolean authorized){
+  Vault.Item it=allowedItem(id);
+  if(id>=0&&it==null){toast("请重新选择文件");return;}
+  exportId=id;allowBackup=authorized;
+  Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(id<0?"application/zip":Transfer.mime(it.name));
+  i.putExtra(Intent.EXTRA_TITLE,id<0?"拾光-"+new java.text.SimpleDateFormat("yyyyMMdd-HHmm",Locale.ROOT).format(new Date())+".zip":it.name);
+  try{startActivityForResult(i,11);}catch(RuntimeException e){toast("无法打开系统文件选择器");}
+ }
+ private void comparePhotos(){
+  if(scanning||guarded||privateView||!active)return;
+  final int task=++comparisonGeneration;scanning=true;
+  work.execute(()->{
+   Comparison matches=new Comparison();int count=0,skipped=0;
+   try{
+    List<Vault.Item> list=vault.publicImages();
+    long last=0;
+    for(Vault.Item it:list){
+     if(task!=comparisonGeneration||!active)return;
+     Bitmap bitmap=null;
+     try{
+      File file=thumbnail(it);
+      if(file!=null)bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
+      if(bitmap==null){skipped++;continue;}
+      int width=bitmap.getWidth(),height=bitmap.getHeight();
+      int[] rgb=new int[width*height];bitmap.getPixels(rgb,0,width,0,0,width,height);
+      matches.add(Comparison.fromPixels(it.id,width,height,rgb));
+     }catch(Exception|OutOfMemoryError ignore){skipped++;}
+     finally{
+      if(bitmap!=null)bitmap.recycle();
+      count++;
+      long now=SystemClock.elapsedRealtime();
+      if(now-last>=150){reportScan(task,"scanProgress("+count+","+list.size()+")");last=now;}
+     }
+    }
+    reportScan(task,"scanFinished("+matches.json()+","+count+","+skipped+")");
+   }catch(RuntimeException|OutOfMemoryError e){reportScan(task,"scanInterrupted()");}
+   finally{ui.post(()->{if(task==comparisonGeneration)scanning=false;});}
+  });
+ }
+ private void reportScan(int generation,String code){
+  ui.post(()->{if(alive&&active&&generation==comparisonGeneration&&web!=null)web.evaluateJavascript(code,null);});
+ }
+ private void endScan(){
+  comparisonGeneration++;
+  if(scanning){scanning=false;post("scanInterrupted()");}
+ }
+ private void checkSpace(boolean clear){
+  work.execute(()->{
+   PreviewCache report;
+   synchronized(thumbnails){report=new PreviewCache(thumbs,clear);}
+   post("spaceResult("+report.bytes+","+vault.pendingMove(false)+","+thumbs.getUsableSpace()+","+(clear?report.released:-1)+")");
+  });
+ }
+ private File thumbs;
+ private boolean alive=true;
+ private final Handler ui=new Handler(Looper.getMainLooper());
+ @Override public void onCreate(Bundle saved){
+  super.onCreate(saved);active=true;
+  if(saved!=null){
+   folder=saved.getString("pickFolder","");
+   documentTags=saved.getString("pickTags","");
+  }
+  try{
+   String name=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+   if(name!=null)installedVersion=name;
+  }catch(android.content.pm.PackageManager.NameNotFoundException ignored){}
+  prefs=getSharedPreferences("settings",MODE_PRIVATE);check=new DeviceCheck(this);
+  guardWindow();
+  try{
+   vault=library(new File(getFilesDir(),"Shiguang"));
+   thumbs=new File(getCacheDir(),"preview");thumbs.mkdirs();
+  }catch(Exception e){
+   TextView t=new TextView(this);t.setText("资料库暂时无法读取。请勿卸载或清除数据，检查存储空间后重新打开。");t.setPadding(54,124,54,0);setContentView(t);return;
+  }
+  createViews();
+  WebSettings settings=web.getSettings();
+  settings.setJavaScriptEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+  settings.setCacheMode(WebSettings.LOAD_NO_CACHE);settings.setDomStorageEnabled(false);
+  settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  web.setWebChromeClient(new WebChromeClient());
+  web.addJavascriptInterface(new Phone(),"Phone");
+  web.setWebViewClient(new WebViewClient(){
+   @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
+   @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+    try{
+     Uri u=r.getUrl();String url=u.toString();
+     if(SITE.equals(url))return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));
+     DeviceLibrary source=device;
+     if(!guarded&&active&&!privateView&&source!=null&&url.startsWith(SITE+"device/"+source.generation+"/")){
+      try{
+       byte[] content=source.thumbnail(u.getLastPathSegment(),"1".equals(u.getQueryParameter("large")));
+       if(content!=null&&active&&!guarded&&device==source)
+        return new WebResourceResponse("image/jpeg",null,200,"OK",Collections.singletonMap("Cache-Control","no-store"),new ByteArrayInputStream(content));
+      }catch(OutOfMemoryError ignored){}
+     }
+     if(url.startsWith(SITE+"photo/")||url.startsWith(SITE+"thumb/")){
+      Vault.Item it=allowedItem(Integer.parseInt(u.getLastPathSegment()));
+      if(it!=null){
+       boolean small=url.startsWith(SITE+"thumb/");
+       File img=small?thumbnail(it):null;
+       if(img!=null)return new WebResourceResponse("image/jpeg",null,new FileInputStream(img));
+       if(it.type.equals("图片"))return new WebResourceResponse(Transfer.mime(it.name),null,new FileInputStream(vault.original(it)));
+      }
+     }
+    }catch(Exception ignored){}
+    return new WebResourceResponse("text/plain","UTF-8",404,"Missing",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+   }
+  });
+  if(!privateView)acceptIntent(getIntent());
+  if(protectedView())lock();else{loaded=true;web.loadUrl(SITE);}
+ }
+ @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);acceptIntent(intent);}
+ private void acceptIntent(Intent intent){
+  if(intent==null||web==null)return;
+  String action=intent.getAction();
+  if(!Intent.ACTION_SEND.equals(action)&&!Intent.ACTION_SEND_MULTIPLE.equals(action))return;
+  if((intent.getFlags()&Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)!=0)return;
+  Set<Uri> entries=new LinkedHashSet<>();
+  try{
+   ClipData clip=intent.getClipData();
+   if(clip!=null)for(int i=0;i<clip.getItemCount();i++)collect(entries,clip.getItemAt(i).getUri());
+   if(entries.isEmpty()){
+    if(Intent.ACTION_SEND_MULTIPLE.equals(action)){
+     ArrayList<Uri> list=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+     if(list!=null)for(Uri u:list)collect(entries,u);
+    }else collect(entries,intent.getParcelableExtra(Intent.EXTRA_STREAM));
+   }
+   if(entries.size()>2000){Toast.makeText(this,"请分批分享，每批最多 2000 项",Toast.LENGTH_LONG).show();return;}
+  }catch(RuntimeException ignored){entries.clear();}
+  if(entries.isEmpty()){Toast.makeText(this,"请分享图片、视频、音频或 PDF 原件",Toast.LENGTH_LONG).show();return;}
+  ++shareId;incoming=new ArrayList<>(entries);
+  setIntent(new Intent(this,Main.class));
+  if(!guarded&&web.getUrl()!=null)post("if(typeof offerShare==='function')offerShare("+shareId+","+incoming.size()+")");
+ }
+ private void collect(Set<Uri> entries,Uri u){
+  if(u!=null&&"content".equals(u.getScheme())&&u.getAuthority()!=null)entries.add(u);
+ }
+ private File thumbnail(Vault.Item it){
+  File out=new File(thumbs,it.hash+".jpg");if(out.isFile())return out;
+  synchronized(thumbnails){
+   if(out.isFile())return out;
+   Bitmap bmp=null;File tmp=new File(thumbs,"building.jpg");
+   try{
+    String src=vault.original(it).getAbsolutePath();
+    if(it.type.equals("视频")){
+     MediaMetadataRetriever r=new MediaMetadataRetriever();
+     try{r.setDataSource(src);bmp=Build.VERSION.SDK_INT>=27?r.getScaledFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC,512,512):r.getFrameAtTime(0,MediaMetadataRetriever.OPTION_CLOSEST_SYNC);}
+     finally{r.release();}
+    }else if(it.type.equals("图片")){
+     BitmapFactory.Options ops=new BitmapFactory.Options();ops.inJustDecodeBounds=true;BitmapFactory.decodeFile(src,ops);
+     ops.inSampleSize=1;while(Math.max(ops.outHeight,ops.outWidth)/ops.inSampleSize>850)ops.inSampleSize*=2;
+     ops.inJustDecodeBounds=false;bmp=BitmapFactory.decodeFile(src,ops);
+     if(bmp!=null){
+      try{
+       int ex=new ExifInterface(src).getAttributeInt(ExifInterface.TAG_ORIENTATION,1);
+       int deg=ex==3||ex==4?180:ex==5||ex==8?270:ex==6||ex==7?90:0;
+       boolean flip=ex==2||ex==4||ex==5||ex==7;
+       if(deg!=0||flip){Matrix m=new Matrix();if(flip)m.postScale(-1,1);m.postRotate(deg);Bitmap corrected=Bitmap.createBitmap(bmp,0,0,bmp.getWidth(),bmp.getHeight(),m,true);if(corrected!=bmp)bmp.recycle();bmp=corrected;}
+      }catch(Exception ignored){}
+     }
+    }
+    if(bmp==null)return null;
+    try(FileOutputStream os=new FileOutputStream(tmp)){if(!bmp.compress(Bitmap.CompressFormat.JPEG,86,os))return null;}
+    return tmp.renameTo(out)?out:null;
+   }catch(Exception|OutOfMemoryError ignored){return null;}
+   finally{if(bmp!=null)bmp.recycle();tmp.delete();}
+  }
+ }
+ private void post(String js){ui.post(()->{if(alive&&web!=null)web.evaluateJavascript(js,null);});}
+ private void done(String msg){post("complete("+Vault.quote(msg)+")");}
+ private void toast(String msg){post("tip("+Vault.quote(msg)+")");}
+ private void safely(Runnable r){ui.post(()->{if(!alive||guarded)return;try{r.run();}catch(Exception e){done("操作失败，请检查系统文件选择器");}});}
+ private void runJob(Job job){
+  post("waiting(true)");
+  work.execute(()->{
+   try{job.run();}catch(Exception e){
+    String message="操作未完成。"+(e instanceof IOException&&e.getMessage()!=null?e.getMessage():"请检查文件或剩余空间");
+    post("complete("+Vault.quote(message)+",true)");
+   }
+  });
+ }
+ interface Job{void run()throws Exception;}
+ private String qrData(String code){
+  try{
+   com.google.zxing.common.BitMatrix m=QR.encode(code);int w=m.getWidth();
+   int[] px=new int[w*w];
+   for(int y=0;y<w;y++)for(int x=0;x<w;x++)px[y*w+x]=m.get(x,y)?Color.BLACK:Color.WHITE;
+   Bitmap b=Bitmap.createBitmap(px,w,w,Bitmap.Config.ARGB_8888);
+   ByteArrayOutputStream out=new ByteArrayOutputStream();
+   b.compress(Bitmap.CompressFormat.PNG,100,out);b.recycle();
+   return "data:image/png;base64,"+android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+  }catch(Exception e){return "";}
+ }
+ private void emitMove(int generation,String stage,String message,int pct,int count,long size){
+  String img=stage.equals("qr")?qrData(message):"";
+  ui.post(()->{
+   if(alive&&web!=null&&generation==moveSeq){
+    web.evaluateJavascript("migrationEvent("+Vault.quote(stage)+","+Vault.quote(message)+","+pct+","+count+","+size+","+Vault.quote(img)+")",null);
+   }
+  });
+ }
+ private void haltMove(){
+  ++moveSeq;Migration old=moving;moving=null;
+  if(old!=null){old.cancel();new Thread(old::close).start();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);guardWindow();}
+ }
+ private void beginMove(boolean sender,String ticket,boolean authorized){
+  stopTransfer();haltMove();
+  int current=moveSeq;
+  Migration task=new Migration(vault,(stage,msg,pct,count,size)->emitMove(current,stage,msg,pct,count,size));
+  moving=task;getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_SECURE);
+  work.execute(()->{
+   try{
+    if(sender)task.send(address(),authorized);
+    else task.receive(Migration.Ticket.parse(ticket));
+   }catch(Exception ex){
+    String reason=ex instanceof Migration.Failure?ex.getMessage():"连接已中断。请检查两台手机是否在同一 Wi-Fi，再重新扫码续传。";
+    emitMove(current,"failed",reason,0,0,0);
+   }finally{
+    task.close();
+    ui.post(()->{if(current==moveSeq){moving=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);guardWindow();}});
+   }
+  });
+ }
+ public class Phone {
+  @JavascriptInterface public String options(){
+   return "{\"version\":"+Vault.quote(installedVersion)+",\"privateView\":"+privateView+",\"locked\":"+prefs.getBoolean("locked",false)+",\"dark\":"+prefs.getBoolean("dark",false)+",\"columns\":"+prefs.getInt("columns",3)+",\"hasPrivate\":"+vault.hasPrivate()+"}";
+  }
+  @JavascriptInterface public void layout(int cols,boolean dark){
+   if(guarded||cols<2||cols>5)return;
+   prefs.edit().putInt("columns",cols).putBoolean("dark",dark).apply();
+   safely(()->colors(dark));
+  }
+  @JavascriptInterface public void space(boolean clear){if(!guarded&&!privateView)checkSpace(clear);}
+  @JavascriptInterface public void compare(){safely(()->comparePhotos());}
+  @JavascriptInterface public void stopCompare(){safely(()->endScan());}
+  @JavascriptInterface public void setLock(boolean enable){
+   safely(()->{
+    if(privateView)return;
+    challenge(enable?"开启应用锁":"关闭应用锁",()->{
+     boolean ok=prefs.edit().putBoolean("locked",enable).commit();
+     guardWindow();post("lockChanged("+ok+")");
+    },()->toast("未更改应用锁"));
+   });
+  }
+  @JavascriptInterface public void lockNow(){safely(()->{if(protectedView())lock();});}
+  @JavascriptInterface public void privateGallery(){safely(()->{
+   if(!privateView&&active)startActivityForResult(new Intent(Main.this,PrivateGallery.class),21);
+  });}
+  @JavascriptInterface public void privacy(String keys){
+   safely(()->{
+    Runnable proceed=()->runJob(()->{
+     JSONArray list=new JSONArray(keys);int[] ids=new int[list.length()];
+     for(int i=0;i<ids.length;i++)ids[i]=list.getInt(i);
+     vault.privacy(ids,!privateView);
+     done(privateView?"已移回普通图库":"已移入隐私收藏夹");
+    });
+    if(privateView)proceed.run();
+    else challenge("将所选文件移入隐私收藏夹",proceed,()->toast("未移动文件"));
+   });
+  }
+  @JavascriptInterface public void ready(){safely(()->{if(!incoming.isEmpty())post("offerShare("+shareId+","+incoming.size()+")");});}
+  @JavascriptInterface public void accept(int id,String dest,boolean consent){
+   safely(()->{
+    if(id!=shareId||incoming.isEmpty()){toast("分享内容已更新，请重新选择");return;}
+    List<Uri> files=incoming;incoming=Collections.emptyList();
+    if(consent)importFiles(files,dest);
+   });
+  }
+  @JavascriptInterface public void rename(String before,String after){
+   runJob(()->{
+    String target=vault.rename(before,after);
+    updateDraftFolder(before,target);
+    done("收藏夹已重命名");
+   });
+  }
+  @JavascriptInterface public void scan(){safely(()->startActivityForResult(new Intent(Main.this,Scanner.class),13));}
+  @JavascriptInterface public void migrate(boolean sender,String ticket){safely(()->{
+   if(!active||privateView){post("migrationAway()");return;}
+   if(sender&&vault.hasPrivate())challenge("换机将一并发送隐私收藏，请确认身份",()->beginMove(true,ticket,true),()->post("migrationAway()"));
+   else beginMove(sender,ticket,false);
+  });}
+  @JavascriptInterface public void confirmMove(){Migration m=moving;if(m!=null)m.allow();}
+  @JavascriptInterface public void stopMove(){safely(()->haltMove());}
+  @JavascriptInterface public long moveSize(){return vault.pendingMove(false);}
+  @JavascriptInterface public void cleanMove(){if(moving==null)runJob(()->done(vault.pendingMove(true)==0?"已清理未完成的迁移缓存":"部分缓存暂时无法删除"));}
+  @JavascriptInterface public String snapshot(){return vault.snapshot(true,true,privateView);}
+  @JavascriptInterface public void annotate(String keys,String mode,String tags,String note,String folder,boolean cover){
+   runJob(()->{
+    JSONArray list=new JSONArray(keys);int[] ids=new int[list.length()];
+    for(int i=0;i<ids.length;i++)ids[i]=list.getInt(i);
+    verifyScope(ids);vault.annotate(ids,mode,tags,note,folder,cover);done("set".equals(mode)?"收藏信息已保存":"已更新 "+ids.length+" 项");
+   });
+  }
+  @JavascriptInterface public void update(String op,String name,String json){
+   runJob(()->{
+    JSONArray array=new JSONArray(json);int[] ids=new int[array.length()];
+    for(int i=0;i<ids.length;i++)ids[i]=array.getInt(i);
+    verifyScope(ids);
+    if(privateView&&(op.equals("order")||op.equals("fileOne")||op.equals("undoFile")))throw new IOException("请在普通图库中整理");
+    if(op.equals("purge")){
+     List<Vault.Item> pending=new ArrayList<>();
+     for(int id:ids){Vault.Item item=allowedItem(id);if(item!=null&&item.trash)pending.add(item);}
+     try{vault.update(op,name,ids);}
+     finally{
+      SharedPreferences.Editor positions=getSharedPreferences("positions",MODE_PRIVATE).edit();
+      for(Vault.Item item:pending)if(vault.item(item.id)==null){
+       new File(thumbs,item.hash+".jpg").delete();positions.remove(item.hash);
+      }
+      positions.apply();
+     }
+    }else vault.update(op,name,ids);
+    if(op.equals("fileOne")||op.equals("undoFile")){post("filed()");return;}
+    done(op.equals("order")?"已保存排列方式":op.equals("trash")?"已移到回收站":op.equals("purge")?"已永久删除":op.equals("add")?"已加入收藏夹":"已保存");
+   });
+  }
+  @JavascriptInterface public String readPickMemory(boolean selection){
+   if(privateView||guarded||!active||DeviceLibrary.access(Main.this)==0)return "";
+   return getSharedPreferences("picker",MODE_PRIVATE).getString(selection?"draft":"position","");
+  }
+  @JavascriptInterface public boolean rememberPick(boolean selection,String value){
+   if(privateView||value==null||value.length()>8388608)return false;
+   String key=selection?"draft":"position";
+   SharedPreferences.Editor edit=getSharedPreferences("picker",MODE_PRIVATE).edit();
+   if(value.isEmpty())edit.remove(key);else edit.putString(key,value);
+   edit.apply();return true;
+  }
+  @JavascriptInterface public int mediaAccess(){return DeviceLibrary.access(Main.this);}
+  @JavascriptInterface public int pickerColumns(){return prefs.getInt("pickerCols",5);}
+  @JavascriptInterface public void pickerLayout(int columns){
+   if(columns>=3&&columns<=6)prefs.edit().putInt("pickerCols",columns).apply();
+  }
+  @JavascriptInterface public void mediaStart(String destination,boolean ask){
+   safely(()->{
+    if(privateView||!active||askingAccess)return;
+    browsing=true;mediaDestination=destination;guardWindow();
+    if(ask){
+     cancelQuery();askingAccess=true;
+     try{requestPermissions(DeviceLibrary.permissions(),DeviceLibrary.REQUEST);}
+     catch(RuntimeException e){askingAccess=false;refreshDevice();}
+    }else refreshDevice();
+   });
+  }
+  @JavascriptInterface public void mediaSettings(){
+   safely(()->startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.fromParts("package",getPackageName(),null))));
+  }
+  @JavascriptInterface public String mediaPage(int generation,int offset){
+   DeviceLibrary source=device;
+   if(privateView||guarded||!active||source==null||generation!=source.generation)return "[]";
+   return source.page(offset);
+  }
+  @JavascriptInterface public void mediaImport(int generation,String keys,String dest,String tags){
+   safely(()->importSelection(generation,keys,dest==null?mediaDestination:dest,tags==null?"":tags));
+  }
+  @JavascriptInterface public void detectImported(int generation){
+   final DeviceLibrary session=device;
+   if(guarded||privateView||!active||session==null||session.generation!=generation||!session.ready)return;
+   checks.execute(()->{
+    if(session!=device||!session.ready)return;
+    try{
+     session.findImported(vault,(ids,n,total,failed)->{
+      if(session==device&&session.ready&&active&&!guarded)
+       post("knownFiles("+generation+","+Vault.list(ids)+","+n+","+total+","+failed+")");
+     });
+    }catch(RuntimeException|OutOfMemoryError problem){
+     if(session==device)post("knownFiles("+generation+",[],0,0,1)");
+    }
+   });
+  }
+  @JavascriptInterface public void arrange(String base,String paths,String pinned){
+   if(privateView||guarded||!active)return;
+   runJob(()->{
+    JSONArray list=new JSONArray(paths),flags=new JSONArray(pinned);
+    List<String> layout=new ArrayList<>();Set<String> fixed=new LinkedHashSet<>();
+    for(int i=0;i<list.length();i++)layout.add(list.getString(i));
+    for(int i=0;i<flags.length();i++)fixed.add(flags.getString(i));
+    vault.arrange(base,layout,fixed);done("收藏夹顺序已保存");
+   });
+  }
+  @JavascriptInterface public void immersive(boolean enable){
+   safely(()->{
+    if(enable&&active)getWindow().getDecorView().setSystemUiVisibility(
+     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_FULLSCREEN|
+     View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+    else colors(prefs.getBoolean("dark",false));
+   });
+  }
+  @JavascriptInterface public void mediaLeave(){ui.post(()->{if(alive)closeMedia();});}
+  @JavascriptInterface public void choose(String f,boolean media){pickDocuments(f,media,"");}
+  @JavascriptInterface public void chooseTagged(String f,String tags){pickDocuments(f,true,tags);}
+  private void pickDocuments(String f,boolean media,String tags){
+   safely(()->{
+    Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+    if(media)pick.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"});
+    startActivityForResult(pick,10);
+    folder=f;documentTags=tags;
+   });
+  }
+  @JavascriptInterface public void restore(){
+   safely(()->startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),12));
+  }
+  @JavascriptInterface public void save(int id){
+   safely(()->{
+    if(id<0){
+     if(privateView)return;
+     if(vault.hasPrivate())challenge("导出未加密的完整 ZIP，包含隐私收藏和回收站",()->selectExport(-1,true),()->toast("已取消导出"));
+     else selectExport(-1,false);
+    }else selectExport(id,false);
+   });
+  }
+  @JavascriptInterface public void play(int id){safely(()->{Vault.Item it=allowedItem(id);if(it!=null&&(it.type.equals("视频")||it.type.equals("音频")))startActivity(new Intent(Main.this,Player.class).putExtra("audio",it.type.equals("音频")).putExtra("file",vault.original(it).getAbsolutePath()).putExtra("title",it.name).putExtra("hash",it.hash).putExtra("protected",protectedView()));});}
+  @JavascriptInterface public void start(String f,boolean read){
+   safely(()->{
+    if(!active||privateView)return;
+    stopTransfer();
+    int request=transferRequest;
+    work.execute(()->{
+     try{
+      InetAddress a=address();
+      if(a==null){if(request==transferRequest)post("lanError('未找到局域网地址，请连接家庭 Wi-Fi 后重试')");return;}
+      ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=getAssets().open("pc.html")){Vault.copy(in,bytes,1<<20);}
+      if(request!=transferRequest||!active)return;
+      Transfer opened=new Transfer(a,vault,bytes.toByteArray(),f,read,()->{if(request==transferRequest)post("syncLan()");});
+      ui.post(()->{
+       if(!active||!alive||transferRequest!=request){new Thread(opened::close).start();return;}
+       lan=opened;guardWindow();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);post("syncLan()");
+      });
+     }catch(Exception e){if(request==transferRequest)post("lanError('无法启动直传，请检查 Wi-Fi 和局域网权限')");}
+    });
+   });
+  }
+  @JavascriptInterface public String status(){Transfer l=lan;return l==null?"{}":l.status();}
+  @JavascriptInterface public void stop(){safely(()->stopTransfer());}
+  @JavascriptInterface public void leave(){safely(()->{if(privateView)finish();else moveTaskToBack(true);});}
+ }
+ private InetAddress address()throws Exception{
+  ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+  for(Network net:cm.getAllNetworks()){
+   NetworkCapabilities nc=cm.getNetworkCapabilities(net);
+   if(nc==null||(!nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)))continue;
+   LinkProperties p=cm.getLinkProperties(net);
+   if(p!=null)for(LinkAddress a:p.getLinkAddresses())if(a.getAddress() instanceof Inet4Address&&a.getAddress().isSiteLocalAddress())return a.getAddress();
+  }
+  for(NetworkInterface iface:Collections.list(NetworkInterface.getNetworkInterfaces())){
+   if(!iface.isUp()||!iface.getName().matches("(?i)(wlan|ap|swlan|wifi|eth|softap).*"))continue;
+   for(InetAddress a:Collections.list(iface.getInetAddresses()))if(a instanceof Inet4Address&&a.isSiteLocalAddress())return a;
+  }
+  return null;
+ }
+ private void stopTransfer(){
+  transferRequest++;
+  Transfer l=lan;lan=null;guardWindow();
+  getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  if(l!=null)new Thread(l::close).start();
+ }
+ private boolean importUri(Uri uri,String dest,String tags,DeviceLibrary.Entry picked)throws IOException{
+  if(uri==null||!"content".equals(uri.getScheme()))throw new IOException("请从文件选择器打开");
+  String name=null;long size=-1;ContentResolver cr=getContentResolver();
+  try(Cursor c=cr.query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){
+   if(c!=null&&c.moveToFirst()){if(!c.isNull(0))name=c.getString(0);if(!c.isNull(1))size=c.getLong(1);}
+  }catch(Exception ignored){}
+  if(picked!=null)size=picked.checkedSize(name,size);
+  if(name==null||name.isEmpty())name=picked==null?"文件":picked.name;
+  if(Vault.kind(name).equals("文件")){
+   try{
+    String type=cr.getType(uri);
+    if(type!=null)name=Vault.importName(name,MimeTypeMap.getSingleton().getExtensionFromMimeType(type));
+   }catch(RuntimeException ignored){} // The provider may still supply the original stream.
+  }
+  try(InputStream in=cr.openInputStream(uri)){
+   if(in==null)throw new IOException("无法读取文件");
+   return vault.receive(in,name,dest,size,tags).duplicate;
+  }
+ }
+ @Override protected void onSaveInstanceState(Bundle saved){
+  saved.putString("pickFolder",folder);saved.putString("pickTags",documentTags);
+  super.onSaveInstanceState(saved);
+ }
+ @Override protected void onActivityResult(int code,int result,Intent data){
+  super.onActivityResult(code,result,data);
+  if(code==DeviceCheck.REQUEST){check.result(result==RESULT_OK);return;}
+  if(code==21){post("privateClosed()");return;}
+  String target=folder,tags=documentTags;
+  if(code==10){folder="";documentTags="";}
+  if(result!=RESULT_OK||data==null)return;
+  if(code==13){pendingTicket=data.getStringExtra("ticket");return;}
+  final Uri uri=data.getData();
+  if(uri!=null&&!"content".equals(uri.getScheme())){toast("请选择本机文件");return;}
+  if(code==10){
+   List<Uri> uris=new ArrayList<>();ClipData clip=data.getClipData();
+   if(clip!=null){for(int i=0;i<clip.getItemCount();i++)uris.add(clip.getItemAt(i).getUri());}else if(uri!=null)uris.add(uri);
+   importFiles(uris,target,tags,null);
+  }else if(code==11&&uri!=null){
+   final int id=exportId;final boolean verified=allowBackup;
+   exportId=Integer.MIN_VALUE;allowBackup=false;
+   if(id==Integer.MIN_VALUE){toast("已中断，请重新导出");return;}
+   runJob(()->{
+    if(id<0){
+     try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+      if(out==null)throw new IOException("无法写入");
+      vault.exportZip(out,verified);
+     }
+    }else vault.writeOriginal(allowedItem(id),()->getContentResolver().openOutputStream(uri,"wt"));
+    done(id<0?"资料库已导出，请妥善保管 ZIP":"原文件已另存");
+   });
+  }else if(code==12&&uri!=null){
+   runJob(()->{try(InputStream in=getContentResolver().openInputStream(uri)){done("恢复完成，新增 "+vault.importZip(in)+" 项");}});
+  }
+ }
+ private void updateDraftFolder(String before,String after){
+  if(before.equals(after))return;
+  SharedPreferences store=getSharedPreferences("picker",MODE_PRIVATE);
+  String raw=store.getString("draft","");
+  if(raw.isEmpty())return;
+  try{
+   JSONObject draft=new JSONObject(raw);
+   if(draft.optInt("v",0)!=1)return;
+   String path=draft.optString("dest","");
+   String moved=Vault.movedPath(path,before,after);
+   if(path.equals(moved))return;
+   draft.put("dest",moved);
+   if(moved.length()>512)draft.put("newTarget",false);
+   store.edit().putString("draft",draft.toString()).apply();
+  }catch(JSONException ignored){}
+ }
+ private void finishDraft(Set<String> failures){
+  SharedPreferences store=getSharedPreferences("picker",MODE_PRIVATE);
+  if(failures.isEmpty()){store.edit().remove("draft").apply();return;}
+  try{
+   JSONObject draft=new JSONObject(store.getString("draft","{}"));
+   JSONArray rows=draft.getJSONArray("picks"),left=new JSONArray();
+   for(int i=0;i<rows.length();i++){
+    JSONArray row=rows.getJSONArray(i);
+    if(failures.contains(row.getString(0)))left.put(row);
+   }
+   draft.put("picks",left);
+   store.edit().putString("draft",draft.toString()).apply();
+  }catch(JSONException ignored){}
+ }
+ private void importFiles(List<Uri> uris,String dest){importFiles(uris,dest,"",null);}
+ private void importFiles(List<Uri> uris,String dest,String tags,Map<Uri,DeviceLibrary.Entry> choices){
+  runJob(()->{
+   int dup=0,fail=0,changed=0,idx=0;
+   Set<String> failures=new HashSet<>();
+   for(Uri u:uris){
+    post("waiting(true,'正在导入 "+(++idx)+" / "+uris.size()+"')");
+    DeviceLibrary.Entry picked=choices==null?null:choices.get(u);
+    try{if(importUri(u,dest,tags,picked))dup++;}
+    catch(Exception e){
+     fail++;if(e instanceof DeviceLibrary.Changed)changed++;
+     if(picked!=null)failures.add(picked.key);
+    }
+   }
+   if(choices!=null)finishDraft(failures);
+   done("新增 "+(idx-dup-fail)+" 项"+(dup>0?"，去重 "+dup+" 项":"")
+      +(changed>0?"，"+changed+" 项名称或大小已变化，请重选":"")
+      +(fail>changed?"，"+(fail-changed)+" 项未导入，请检查原件和空间":""));
+  });
+ }
+ @Override protected void onResume(){
+  super.onResume();boolean wasGuarded=guarded;resumed=true;check.resume();
+  if(guarded&&askOnResume)unlock();
+  deliverTicket();
+  if(!wasGuarded&&!guarded&&browsing&&!askingAccess)refreshDevice();
+ }
+ @Override protected void onPause(){resumed=false;check.pause();super.onPause();}
+ @Override protected void onStart(){super.onStart();active=true;}
+ @Override protected void onStop(){
+  active=false;endScan();stopTransfer();post("lanEnded();exitImmersive()");
+  if(web!=null)colors(prefs.getBoolean("dark",false));
+  if(browsing){cancelQuery();post("pickerPaused()");}
+  if(!guarded&&protectedView()){
+   if(check.running()){wasAway=true;web.setVisibility(View.INVISIBLE);curtain.setVisibility(View.VISIBLE);}else lock();
+  }
+  if(moving!=null){haltMove();post("migrationAway()");}
+  super.onStop();
+ }
+ @Override public void onBackPressed(){if(web==null||guarded)finish();else post("goBack()");}
+ @Override protected void onDestroy(){
+  alive=false;cancelQuery();check.close();endScan();stopTransfer();haltMove();work.shutdown();checks.shutdownNow();
+  if(web!=null){web.removeJavascriptInterface("Phone");web.destroy();web=null;}
+  super.onDestroy();
+ }
+}

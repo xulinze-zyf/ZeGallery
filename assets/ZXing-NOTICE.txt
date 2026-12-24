@@ -1,0 +1,1 @@
+ZXing core 3.5.3 | Copyright ZXing authors | https://github.com/zxing/zxing | Apache License, Version 2.0

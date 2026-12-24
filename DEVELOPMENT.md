@@ -1,0 +1,185 @@
+# 拾光 1.8.11 开发与测试记录
+
+返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
+
+本版本沿用原包名 app.shiguang.local，versionCode 为 20。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.8.11 大图加入收藏夹
+
+- 大图页的收藏夹面板覆盖在图片上方。加入已有收藏夹或新建并加入后只关闭面板，保留当前图片、放大比例和拖动位置。保存失败时保留选项或输入内容，可以重试。
+- 从「未分类」打开的图片在本次浏览期间保留原顺序。返回缩略图时只列出尚未分类的文件。批量选择和从收藏夹添加图库项目的操作保持原样。
+- test/phone.cjs 和 test/experience.cjs 覆盖新建、重复添加、取消、失败重试、缩放拖动、切图、删除和返回。
+
+## 1.8.10 问题修复与回归测试
+
+- 筛选面板使用独立的类型与标签副本。确认时才更新图库，关闭或返回会保留原条件。搜索时新建收藏夹后退出搜索，按 Esc 从子收藏夹返回上一级。见 test/phone.cjs。
+- 调整收藏夹内的照片顺序时，屏幕尺寸变化后根据新行高恢复当前行。导入时短暂切到后台或重新扫描相册，保留「分类与标签」表单的未提交输入。这些输入仅在当前选图会话内有效。见 test/journey.cjs。
+- 改名或移动收藏夹成功后，更新选图草稿中的目标路径，包括子收藏夹和拟新建的子收藏夹。只匹配完整路径段，失败时保留原目标。路径与索引的回归用例见 test/ImportCheck.java。
+
+## 1.8.9 问题修复与回归测试
+
+- 选图页按大小初筛。手机原件哈希与图库记录匹配后，额外核对图库内实际文件的 SHA-256，确认可读、未进回收站、未设为隐私才显示「已导入」。测试覆盖同大小损坏和重新导入修复，见 test/ImportCheck.java。
+- 另存单个原件及电脑直传预览、下载时，先读完并校验所选文件，再从同一文件句柄回到开头复制。校验失败时不打开另存目标，电脑端返回 409。见 test/OriginalCheck.java、test/transfer.cjs 和 test/Check.java。
+- ZIP 恢复先在暂存区核对全部新增或待修复文件，验证完成标记后才合并。已有完好原件时，流式核对 ZIP 内容，无需创建空的暂存文件。校验失败时清理暂存，目录写入失败时清理本次新建的未登记原件。索引写入异常时清理未完成的 index.new。见 test/OriginalCheck.java。
+- 从回收站恢复时，在图库锁外逐项核对原件，再检查条目当前状态。完整项目正常恢复，异常项目留在回收站并提示。单项恢复失败后保留查看界面，多选时只保留未恢复项的勾选。见 test/OriginalCheck.java 和 test/delete.cjs。
+- 沿用 Shiguang/3 索引、SG2 换机协议和现有权限。大文件的额外读取会增加校验时间。
+
+## 1.8.8 问题修复与回归测试
+
+- 换机接收端在用户暂停时先标记取消，再异步关闭连接。合并前、移动原件时及发布新索引前均检查该标记。暂停被接受后，原图库保持不变，已接收的新原件退回暂存区供下次核对。见 test/MoveCheck.java 中校验完成和索引落盘后的两次中断测试。已完成的合并不会撤销。
+- 播放器仅计算进度条边界内的位移。手势取消会清空双击记录，播放状态转为暂停或结束时清理待执行的轻点动作。见 test/player.cjs。
+- 电脑端逐项处理拖放，一部分项目只有 File 对象时也能进入队列。收到配对过期回复后清空旧图库列表，显示配对表单，停止自动重试。保持原网页重新配对后仅发送用户手动重试的任务。请求超时覆盖读取响应正文的阶段。见 test/transfer.cjs。
+- 保持 Shiguang/3 索引格式、SG2 换机协议和安卓权限不变。
+
+## 1.8.7 问题修复与回归测试
+
+- 内置选图页向后台导入任务传递对应的相册记录。如果两次读取的名称或字节数不同，跳过该项并提示重选。第二次查询缺少名称或大小时沿用选图时的值，复制时由 Vault 再核对字节数。失败草稿按对应的文件标识保留。见 test/MediaDates.java 和 test/ImportCheck.java。
+- 从后台返回后，如果「隐藏已导入」核对结果变化，关闭基于旧列表的按天选择面板、结束区间选择，并保留已经勾选的项目。见 test/experience.cjs。
+- 从收藏夹选择图库内容时，保存成功后才返回该收藏夹。从大图或图库多选加入收藏夹失败时，保留当前面板、勾选与文件。使用收藏夹已有的成员集合检查批量重复项。见 test/phone.cjs。
+- 快速整理时「新建并加入」写入失败后，保留输入框与当前照片供重试。见 test/journey.cjs。
+- 沿用 Shiguang/3 索引格式。系统文件选择器及其他应用分享没有内置选图页的初始记录，只能按文件提供方可用的信息读取。
+
+## 1.8.6 问题修复与回归测试
+
+- 相似图片的缩略图、大图翻页和单张移入回收站后的相邻项共用同一排序。相似图片和大文件批量操作完成后重新读取图库，仅保留尚未移入回收站的勾选。核对期间有勾选时推迟接收分享，单张删除与勾选共用每组至少留一张的判断。见 test/delete.cjs 和 test/settings.cjs。
+- 查看照片时记录整个手势的移动幅度，拖回起点也不会触发单击。窗口尺寸变化时按新边界重新计算放大图片的位置。见 test/experience.cjs。
+- 电脑直传按每次上传分开保存进度、临时文件和摘要。同一配对会话中交替到达的分片不会覆盖另一个文件的进度。写入前再次检查剩余空间，后续上传时清理闲置超过十分钟的任务，结束直传时清理所有未完成的临时文件。见 test/transfer.cjs 和 test/Check.java。
+- 保持 Shiguang/3 索引和原件存储格式。
+
+## 1.8.5 问题修复与回归测试
+
+- 手机相册读取不完整且部分勾选未能核对时，暂停写回草稿。支持重新读取、退出或明确放弃未核对的勾选。重新进入前台时保留「隐藏已导入」，等本次内容核对完成后更新列表。选图页滚动时复用选中项的编号。见 test/journey.cjs、test/experience.cjs 和 test/picker.cjs。
+- 保存照片排列、收藏夹顺序和置顶、改名或新建收藏夹失败时，保留编辑状态。新建成功后才切换到目标父级。见 test/journey.cjs、test/experience.cjs 和 test/phone.cjs。
+- 电脑端上传完成后刷新时保留当前选择。并发请求只采用最后一次的响应，同时保留未被手动更改的新建收藏夹选择。见 test/transfer.cjs。
+- 重新导入、ZIP 合并或换机时，如果文件的 SHA-256 相同、本机仅识别为普通文件且新文件名只补了一个媒体后缀，则补全拾光内的文件名。保留编号、导入时间、标签、收藏夹和喜欢标记。普通导入不会给隐私项目改名。见 test/OriginalCheck.java。未改动 Shiguang/3 索引格式。
+
+## 1.8.4 问题修复与回归测试
+
+- 标签与备注写入失败时，保留表单供重试。收到其他应用的分享时，等当前编辑或选择结束再显示。设置页通过 PackageManager 读取版本号，换机提示不再引用过期版本。见 test/phone.cjs 和 test/MoveCheck.java。
+- 从内置选图页改用系统选择器时，传递本次应用的标签和收藏夹。系统选择器打开期间，Activity 保存待用的导入位置和标签，返回后清空。见 test/journey.cjs。模拟测试只验证传给安卓接口的参数，实际文件提供方需要真机验证。
+- 电脑端按手机返回的收藏夹路径选中刚创建的目录。文件名后缀增加 JPE 和 3GPP，安卓提供可识别的媒体类型时，也能给包含点号但后缀未知的文件补上媒体扩展名。见 test/transfer.cjs 和 test/ImportCheck.java。
+- 横滑视频时，按手指松开处计算最终进度。取消手势不跳转。见 test/player.cjs。
+- 永久删除前先检查所选项目仍在回收站，提交新索引后才删除对应原件。若文件系统拒绝删除，按旧索引恢复未删项目的记录，保留对应的封面、标签、隐私标记和续播信息。见 test/OrderCheck.java 和 test/delete.cjs。索引写入和系统删除分步执行，未模拟这两步之间断电或连续写入失败。
+
+## 1.8.3 问题修复与回归测试
+
+- 快速整理在横屏下也保留删除入口。撤销归类时，如果自动封面来自刚移走的项目，重新读取收藏夹信息。相关测试见 test/delete.cjs 和 test/journey.cjs。
+- 在收藏夹内重新排列时，只用当前可见项目填充可见位置，保留手动排序中隐私和回收站项目原有的位置。test/OrderCheck.java 覆盖了重新排序、恢复和移出隐私收藏夹。
+- 选图页在旋转屏幕或返回前台后按照片定位。上次浏览的月份不再有可访问内容时，退出该月份。草稿以 newTarget 区分有意新建的收藏夹和已找不到的目标。旧版草稿缺少此字段时，保留仍可访问的勾选与标签，并提示重新核对位置。测试见 test/journey.cjs。
+- 播放器按键会取消尚未执行的画面单击操作。test/player.cjs 检查连点画面和暂停键后控制栏是否仍然可见。
+- 单独另存和 ZIP 导出共用 Vault.writeOriginal，写入时核对来源字节数与 SHA-256。test/OriginalCheck.java 包括截短和等长损坏两种测试。校验针对读到的原件，无法保证外部存储提供方完成落盘。若导出失败，系统可能已创建文件，请勿使用该副本。
+
+## 1.8.2 查看和多选时删除
+
+大图、快速整理和多选工具栏均提供删除入口。确认时使用打开弹窗时记录的项目编号。移到回收站调用已有的 trash 操作，仅移出调用 remove 操作，均不会删除系统相册的文件。使用当前筛选和排序决定下一项，写入失败时保留原来的项目。相似图片核对仍会检查每组至少保留一张。
+
+test/delete.cjs 检查单项、多选、取消、失败、私密范围、快速整理、筛选和恢复。test/OrderCheck.java 还会核对进入回收站后重新启动和恢复前后的文件、排序与标签信息。
+
+## 1.8.1 倍速与原件检查
+
+播放速度新增 0.25×，共十档。test/player.cjs 用本地 MP4 检查四分之一倍速的播放时间、暂停选择和临时 2 倍速恢复。安卓实际可用速度取决于平台播放器和文件。
+ 
+Main 将系统交付的输入流交给 Vault.receive。电脑端文件上传按字节切片，Transfer 在重组后交给 Vault.commit。大图和播放器都从原件路径读取。test/OriginalCheck.java 比较 JPEG 与 MP4 在导入、重复导入、重启、另存、ZIP 恢复和本机回环迁移后的内容。test/transfer.cjs 用相同样本核对浏览器直传后下载到的文件。测试未覆盖具体手机、相册提供方或第三方应用在交给拾光之前对文件进行的处理。
+
+## 1.8 视频与音频播放
+
+Player 使用系统 MediaPlayer 解码应用内的本地原件，并将画面交给 TextureView。assets/player.html 是透明控制层，使用本地 WebView，关闭网络、文件和内容访问。Deck 接口只传递操作、进度、显示变换和临时预览数据。界面支持双击跳转、滑动、进度条精调、临时与固定倍速、循环、亮度、播放器音量、旋转、缩放和触控锁。画面缩放使用等比变换。播放器保留旧版 positions 续播数据，使用系统音频焦点并在暂停或退到后台时保存进度。
+
+ScrubPreview 在 Android 8.1 及以上按需在后台提取缩略图。新定位覆盖排队的旧请求，结束拖动即取消预览。对于不支持取帧的设备或文件，仍显示时间。系统解码器负责格式、速度与音画同步，未新增权限或外部服务。
+
+test/PlaybackCheck.java 测试续播边界、定位队列与参数限制。test/player.cjs 使用本机生成的短 MP4、Chromium 和模拟 Deck 接口验证播放器页面。它不会运行安卓 MediaPlayer 或安卓硬件解码器。需另备带有 libx264 的 FFmpeg 生成该测试文件。APK 构建无需 FFmpeg。
+
+## 1.7 选图草稿与整理
+
+选图页在本机独立的 picker 偏好文件里保存位置和草稿，导入时重新使用当前授权范围中的媒体。返回选图时将设备媒体 ID、名称、添加日期、大小、拍摄时间、视频时长、相册标识与新扫描结果逐项比对。它们是媒体信息，不能保证检测到所有内容变化。只有最终导入时会复制原件。正常完成后保留失败项目。位置和草稿不进入 Vault、换机数据或 ZIP。手势在长按进入预览后才允许横向开始滑选，时间轴仅在拖动右侧手柄时接管定位。
+
+普通收藏夹的 A 记录保留原有名称和置顶位，后面可追加按顺序排列的本库项目编号。解析后使用原件散列值关联，跨库合并重新映射编号，已有顺序优先。未排序项目跟在已排序项目之后。排序和快速整理均检查普通图库范围，拒绝跨范围项目。快速整理每步单独提交，撤销只移除本次加入的关联。
+
+test/journey.cjs 使用 Chromium 触控和模拟手机接口检查滑选、定位、恢复、权限变化、整理、撤销和拖动。test/OrderCheck.java 检验跨收藏夹顺序、错误输入、隐私、改名、重启、ZIP 恢复和不同编号之间的迁移。
+
+## 选图、浏览和整理
+
+拾光选图会先按大小比对已授权的媒体和普通图库中有效的原件，再对候选文件流式计算 SHA-256。隐私收藏和回收站不提供匹配信息。未能核对的条目继续显示。核对在后台执行，退出选图会取消。用户仍可使用系统文件选择器。长按查看大图或视频封面，原地松手时不会触发点选。按天和按区间选择沿用相册、类型、搜索及月份筛选。确认导入前可指定收藏夹和批量标签。
+
+图片浏览支持轻点隐藏工具栏和系统栏。收藏夹排序在同级内进行，置顶组优先。Shiguang/3 的 A 记录按收藏夹顺序保存，置顶时追加可选字段 1。旧索引无需转换。test/ImportCheck.java 检查内容识别、取消、隐私排除、收藏夹改名、顺序和置顶的恢复与迁移。test/experience.cjs 在模拟手机接口下测试触控预览、弹层、批量选择、分类、沉浸浏览及拖动排序。
+
+## 月份预览
+
+使用系统媒体库的[拍摄时间和添加时间](https://developer.android.com/reference/android/provider/MediaStore.MediaColumns#DATE_TAKEN)。DeviceLibrary.Entry 将拍摄时间作为可选的第七个字段追加到选图数据，按毫秒表示，第八个字段为文件字节数，原有添加时间保留秒单位。媒体提供程序不支持拍摄时间列时回退到原有查询。普通列表沿用原排序，按月预览默认使用拍摄时间，没有该值时使用添加时间。两者缺失归入日期未知。月界使用手机本地时区。无需增加权限，原件、资料库索引、备份和迁移格式不变。
+
+月份随相册、类型、搜索词和系统访问权限重新计算。只挂载可见区域附近的预览图。test/months.cjs 使用 211 个月份及跨年边界样例，测试筛选、访问权限收窄、选中项目与滚动位置。test/MediaDates.java 用模拟 Cursor 检查生产代码的图片和视频时间字段。不会读取个人资料库。
+
+## 手机选图与触控
+
+DeviceLibrary 仅在用户打开应用内选图页后读取已授权的 MediaStore 条目。Android 8 至 12 使用 READ_EXTERNAL_STORAGE，Android 13 及以上请求图片和视频读取权限，Android 14 及以上同时支持[部分相册访问](https://developer.android.com/about/versions/14/changes/partial-photo-video-access)。授权为可选，系统选择器继续使用 ACTION_OPEN_DOCUMENT。返回前台后重新读取授权范围，退出选图页释放列表。只有本次媒体列表中的条目可生成预览，勾选确认后复用原有导入流程。
+
+前端按每批 400 项获取信息，只渲染视口附近的网格。默认显示 5 列，支持 3 至 6 列，已选核对页和主图库独立设置。手势同时检查指针最大位移、滚动量、惯性滚动、取消事件和按住时间，避免误触。test/picker.cjs 用模拟媒体权限与文件列表在 Chromium 中测试滑动、轻触刹停、勾选和跨相册导入。模拟测试不包含真机媒体提供程序、系统授权框和不同品牌 WebView。
+
+## 隐私与兼容
+
+索引格式 Shiguang/3 读取 Shiguang/1 和 Shiguang/2。新增 H 记录表示受保护项目，原件继续按 SHA-256 存放。两部手机在迁移前建议先升级到 1.8.11。隐私属性在合并时取并集，普通重复导入不会改变隐私项目或其回收站状态。普通收藏夹名称仍可见。完整 ZIP 包含隐私项目和两类回收站，未加密。手机迁移保留隐私标记并跳过回收站。电脑网页直传使用局域网 HTTP，无法读取隐私项目。
+
+DeviceCheck 在 Android 11 及以上使用系统生物识别或锁屏凭据，旧版使用系统锁屏验证。相关文档见 [Android 身份验证](https://developer.android.com/identity/sign-in/biometric-auth)。应用锁默认关闭，PrivateGallery 为单独且不导出的验证页面。使用窗口截图保护、退到后台重锁及按范围过滤的原件读取。此功能不提供独立文件加密。系统锁屏凭据和生物特征均由 Android 管理。
+
+Comparison 按 9×8 色块的亮度差与平均颜色、长宽比筛选候选图。由用户确认移入回收站。检测结果仅保留在当前页面内。PreviewCache 只清理缓存 preview 目录中的散列名 JPEG 文件。
+
+本项目用于个人离线图库。详见《使用说明.txt》。系统文件选择器负责导入和另存，程序在应用私有目录保存原件和索引。Android WebView 读取 assets/index.html，电脑在直传期间从手机读取 assets/pc.html。两份网页、Java 源文件和启动图标均可直接编辑。
+
+## 在 Windows 上构建
+
+安装 JDK 17 或 21、Android SDK Platform 35、Android Build Tools 35.0.0，并设置 JAVA_HOME 和 ANDROID_HOME。进入解压目录，在 PowerShell 7 运行下方命令。
+
+```powershell
+./build.ps1
+```
+
+构建脚本直接调用 javac、D8、aapt2、zipalign 和 apksigner。可用 -Jar 和 -Tools 指定 android.jar 文件、构建工具目录的绝对路径。输出为 build/Shiguang.apk。首次构建会在 signing 中创建签名密钥与密码文件，请独立保管并勿公开。压缩包内未包含交付 APK 的签名密钥。自行生成的新签名无法直接覆盖已安装的交付版，请先完整导出和验证备份。
+
+## 测试
+
+test/Check.java 及 test/transfer.cjs 在 JVM 中运行相同的 Vault 和 Transfer 类，使用回环地址与 Chromium 自动测试。test/phone.cjs 用模拟 Phone 接口测试实际前端页面。需要 Node.js、Playwright、Chrome 和 JDK，CHROME 可指定本机浏览器路径。测试是额外的，构建 APK 不需要这些浏览器依赖。
+
+```powershell
+New-Item -ItemType Directory -Path scratch -Force
+Copy-Item test/boat.jpg scratch/boat.jpg
+javac --release 8 -encoding UTF-8 -d scratch/classes src/Vault.java src/Transfer.java src/Comparison.java src/PreviewCache.java test/Check.java test/Privacy.java
+javac --release 8 -encoding UTF-8 -cp "scratch/classes;lib/zxing-core-3.5.3.jar" -d scratch/classes src/Migration.java src/QR.java test/MoveCheck.java
+java -cp "scratch/classes;lib/zxing-core-3.5.3.jar" app.shiguang.local.MoveCheck scratch
+java -cp scratch/classes app.shiguang.local.Privacy scratch
+ffmpeg -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x180:rate=12" -t 46 -an -c:v libx264 -preset ultrafast -g 12 -crf 31 -movflags +faststart -y scratch/clip18.mp4
+javac --release 8 -encoding UTF-8 -cp "scratch/classes;lib/zxing-core-3.5.3.jar" -d scratch/classes test/OriginalCheck.java
+java -cp "scratch/classes;lib/zxing-core-3.5.3.jar" app.shiguang.local.OriginalCheck scratch
+node test/transfer.cjs scratch
+node test/phone.cjs scratch
+node test/settings.cjs scratch
+node test/picker.cjs scratch
+node test/months.cjs scratch
+node test/experience.cjs scratch
+node test/journey.cjs scratch
+node test/delete.cjs scratch
+javac --release 8 -encoding UTF-8 -d scratch/classes src/Playback.java test/PlaybackCheck.java
+java -cp scratch/classes app.shiguang.local.PlaybackCheck
+node test/player.cjs scratch
+$platform="$env:ANDROID_HOME/platforms/android-35/android.jar"
+javac --release 8 -encoding UTF-8 -cp "$platform;scratch/classes;lib/zxing-core-3.5.3.jar" -d scratch/classes src/DeviceLibrary.java test/MediaDates.java test/ImportCheck.java test/OrderCheck.java
+java -cp "scratch/classes;$platform" app.shiguang.local.MediaDates
+java -cp "scratch/classes;lib/zxing-core-3.5.3.jar;$platform" app.shiguang.local.ImportCheck scratch
+java -cp "scratch/classes;lib/zxing-core-3.5.3.jar;$platform" app.shiguang.local.OrderCheck scratch
+```
+
+测试覆盖浏览器配对、发送权限开关、粘贴事件、文件夹导入、重连及文件完整性、去重、浏览器下载、备份恢复、损坏备份拒绝以及直传关闭。未在 Android 真机上测试。支持 Android API 26+，目标 API 34。
+
+MoveCheck 在同一 JVM 的两个独立资料库间通过回环套接字测试迁移、二次确认、传输中断和续传、空文件、完整性检查、去重、损坏回滚、重复迁移和旋转二维码识别。实际手机的摄像头、系统分享、安装和跨设备网络仍需实测。
+
+另有旧版兼容测试。将 1.1.0 的 src/Vault.java 放入 scratch/legacy-src 中，在一个全新的测试目录执行以下命令。请勿对现有个人图库执行测试。
+
+```powershell
+javac --release 8 -encoding UTF-8 -d scratch/legacy scratch/legacy-src/Vault.java test/Legacy.java
+java -cp scratch/legacy app.shiguang.local.Legacy scratch/fixture
+javac --release 8 -encoding UTF-8 -d scratch/classes src/Vault.java test/Upgrade.java
+java -cp scratch/classes app.shiguang.local.Upgrade scratch/fixture
+```
+
+使用同样方法分别测试 1.2.0、1.5.0、1.6.0、1.7.0、1.8.0、1.8.1、1.8.2、1.8.3、1.8.4、1.8.5、1.8.6、1.8.7、1.8.8、1.8.9 和 1.8.10，在单独目录中用旧版 Vault 和 test/Legacy12.java 生成资料库，再使用当前 Vault 和 test/Upgrade12.java 读取同一测试目录。测试比较升级、ZIP 恢复和移入移出隐私收藏夹前后的元数据。test/Privacy.java 包含 JPEG 重压缩及缩小、普通和隐私数据隔离、备份授权和清理缓存的验证。test/settings.cjs 使用模拟接口和真实前端，不会调用安卓生物识别硬件。
+
+图标包含 Lucide 图标，许可信息附在 assets/index.html 末尾。
