@@ -93,6 +93,9 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   await page.evaluate(()=>{pickerPaused();Phone.mediaStart('',false)});await page.waitForSelector('.pickTile');
   assert.equal(await count(),1);
   await page.evaluate(()=>{model.files=model.files.filter(i=>i[0]!=='v21');pickerPaused();Phone.mediaStart('',false)});
+  await page.waitForSelector('[data-go="usePartial"]');
+  assert.equal(await page.locator('.pickTile').count(),0);
+  await click('usePartial');
   await page.waitForSelector('[data-go="pickReset"]');assert.equal(await count(),0);
   await click('pickReset');await click('close');
   console.log('Picker grant, denial, system alternative, long scroll, 20,013 entries, filters, selection review and revoked item passed');

@@ -104,6 +104,21 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   if(await page.evaluate(()=>JSON.parse(localStorage.draft).picks.length!==2))issues.push('partial scan overwrote draft');
   await page.evaluate(()=>media.unshift(first));await click('retryPicker');await page.waitForSelector('.pickTile');
   if((await selected()).length!==2)issues.push('retry lost temporarily unavailable item');
+  // Android can report a complete scan of a restricted selection after a permission change.
+  // Closing that screen must not discard a draft that can be restored with broader access.
+  const limited=async()=>{
+   await page.evaluate(()=>{pickerPaused();window.first=media.shift();pickerLoading(11);pickerReady(11,media.length,1,false)});
+   await page.waitForFunction(()=>!!picker.pendingScan||picker.canSave);
+  };
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.draft).picks.map(row=>row[0]));
+  await limited();await page.evaluate(()=>goBack());
+  assert.deepEqual(await saved(),['pnew0','pnew1'],'limited grant silently overwrote the selection on back');
+  await page.evaluate(()=>media.unshift(first));await open();await click('resumeDraft');
+  await limited();assert.equal(await page.locator('.pickTile').count(),0);
+  assert.equal(await page.locator('[data-go="allowPicker"]').count(),1);
+  await page.evaluate(()=>media.unshift(first));await click('allowPicker');await page.waitForSelector('.pickTile');
+  assert.deepEqual(await selected(),['pnew0','pnew1']);
+  console.log('Reduced media access kept the previous draft, restoring permission recovered the original order');
   const partial=async()=>{
    await page.evaluate(()=>{pickerPaused();window.first=media.shift();pickerLoading(10);pickerReady(10,media.length,2,true)});
    await page.waitForSelector('[data-go="usePartial"]');

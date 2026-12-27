@@ -24,7 +24,10 @@ final class Migration implements Closeable {
  private final Vault db;
  private final Events events;
  private long lastEvent;
- static final class Failure extends IOException {Failure(String msg){super(msg);}}
+ static final class Failure extends IOException {
+  private static final long serialVersionUID=1L;
+  Failure(String msg){super(msg);}
+ }
  static byte[] random(int count){byte[] b=new byte[count];R.nextBytes(b);return b;}
  Migration(Vault db,Events events){this.db=db;this.events=events;}
  void cancel(){stopped=true;ready.countDown();}
@@ -142,8 +145,7 @@ final class Migration implements Closeable {
   events.on("approve",ch.digits,0,count,total);
   if(!ready.await(3,TimeUnit.MINUTES)||!approved)throw new Failure("本次换机未确认");
   check();
-  byte[] manifest=Vault.serialize(index);ch.number(manifest.length);
-  for(int i=0;i<manifest.length;i+=BLOCK)ch.send(manifest,i,Math.min(BLOCK,manifest.length-i));
+  sendIndex(ch,index);
   byte[] buffer=new byte[BLOCK];long done=0;int n=0;
   events.on("sending","正在核对已有文件",0,count,total);
   for(Vault.Item it:index.items.values()){
@@ -161,6 +163,8 @@ final class Migration implements Closeable {
    }
   }
   events.on("sending","等待新手机完成校验",99,count,total);
+  // Keep the existing wire format. Allow the receiver time for a full disk pass.
+  peer.setSoTimeout((int)Math.min(Integer.MAX_VALUE,600000L+total/4096L+count*20L));
   ch.expect(OK);events.on("sent","新手机已确认接收，旧手机的原件全部保留。",100,count,total);
  }
  private void hashFile(File f,MessageDigest md)throws IOException{
@@ -170,20 +174,63 @@ final class Migration implements Closeable {
   if(!f.isFile()||f.length()!=it.size)return false;
   MessageDigest md=Vault.digest();hashFile(f,md);return Vault.hex(md.digest()).equals(it.hash);
  }
+ // Count once, then stream the same manifest over the existing frames. This
+ // keeps the wire format and block limit used by older phones.
+ private void sendIndex(Channel ch,Vault.Index index)throws Exception{
+  class Count extends OutputStream{
+   long length;
+   @Override public void write(int b)throws IOException{length++;}
+   @Override public void write(byte[] b,int off,int n)throws IOException{check();length+=n;}
+  }
+  Count count=new Count();Vault.writeIndex(index,count);
+  if(count.length<=0||count.length>Vault.INDEX_LIMIT)throw new Failure("资料库目录太大");
+  ch.number(count.length);
+  OutputStream frames=new OutputStream(){
+   @Override public void write(int b)throws IOException{write(new byte[]{(byte)b},0,1);}
+   @Override public void write(byte[] b,int off,int n)throws IOException{
+    for(int pos=0;pos<n;pos+=BLOCK){
+     check();
+     try{ch.send(b,off+pos,Math.min(BLOCK,n-pos));}
+     catch(Exception failure){throw new IOException("发送目录时连接中断",failure);}
+    }
+   }
+  };
+  Vault.writeIndex(index,new BufferedOutputStream(frames,BLOCK));
+ }
+ private Vault.Index receiveIndex(Channel ch)throws Exception{
+  final long length=ch.number();if(length<=0||length>Vault.INDEX_LIMIT)throw new IOException();
+  return Vault.parse(new InputStream(){
+   long remaining=length;
+   byte[] frame=new byte[0];int cursor;
+   private boolean more()throws IOException{
+    if(cursor<frame.length)return true;
+    if(remaining==0)return false;
+    check();
+    try{frame=ch.receive((int)Math.min(BLOCK,remaining));}
+    catch(Exception failure){throw new IOException("接收目录时连接中断",failure);}
+    if(frame.length==0||frame.length>remaining)throw new IOException("目录分块不完整");
+    cursor=0;remaining-=frame.length;return true;
+   }
+   @Override public int read()throws IOException{return more()?frame[cursor++]&255:-1;}
+   @Override public int read(byte[] b,int off,int n)throws IOException{
+    if(n==0)return 0;
+    if(!more())return -1;
+    int len=Math.min(n,frame.length-cursor);
+    System.arraycopy(frame,cursor,b,off,len);cursor+=len;return len;
+   }
+  });
+ }
  void receive(Ticket t)throws Exception{
   peer=new Socket();check();peer.connect(new InetSocketAddress(t.address,t.port),12000);
   Channel ch=new Channel(peer,false,t.key);events.on("waiting",ch.digits,0,0,0);
-  long length=ch.number();if(length<=0||length>(32L<<20))throw new IOException();
-  byte[] bytes=new byte[(int)length];
-  for(int off=0;off<length;){
-   check();byte[] next=ch.receive((int)Math.min(BLOCK,length-off));System.arraycopy(next,0,bytes,off,next.length);off+=next.length;
-  }
-  Vault.Index index=Vault.parse(new ByteArrayInputStream(bytes));
+  Vault.Index index=receiveIndex(ch);
   Set<String> stage=new LinkedHashSet<>();
   long total=bytes(index),needed=0,done=0;int count=index.items.size(),n=0;
   for(Vault.Item it:index.items.values()){
    File f=db.original(it),p=db.staged(it.hash);
-   if(!f.isFile()||f.length()!=it.size)needed+=it.size-(p.length()<=it.size?p.length():0);
+   check();
+   if(p.isFile()&&p.length()>it.size&&!p.delete())throw new Failure("无法清理损坏的迁移缓存，请清理后再试");
+   if(!f.isFile()||f.length()!=it.size)needed+=it.size-p.length();
   }
   if(needed>db.base.getUsableSpace()-16777216L)throw new Failure("新手机空间不足，清理空间后重新扫码即可续传");
   events.on("receiving","正在核对已有文件",0,count,total);
@@ -193,25 +240,42 @@ final class Migration implements Closeable {
    if(same(dst,it)){
     ch.number(it.size);file.delete();done+=it.size;progress("receiving",n,count,done,total);continue;
    }
-   MessageDigest md=Vault.digest();
    long offset=file.length();
-   if(offset>it.size||offset==it.size&&offset>0&&!same(file,it))offset=0;
-   if(offset>0)hashFile(file,md);
+   if(offset>it.size||offset==it.size&&offset>0&&!same(file,it)){
+    if(!file.delete())throw new Failure("无法清理损坏的迁移缓存，请清理后再试");
+    offset=0;
+   }
    if(it.size-offset>db.base.getUsableSpace()-16777216L)throw new Failure("手机可用空间不足");
+   stage.add(it.hash);
    ch.number(offset);done+=offset;
+   if(offset==it.size&&offset>0)continue;
+   MessageDigest received=Vault.digest();
+   if(offset>0)hashFile(file,received);
    try(RandomAccessFile out=new RandomAccessFile(file,"rw")){
     out.setLength(offset);out.seek(offset);
     while(offset<it.size){
      check();byte[] chunk=ch.receive((int)Math.min(BLOCK,it.size-offset));
-     out.write(chunk);md.update(chunk);offset+=chunk.length;done+=chunk.length;progress("receiving",n,count,done,total);
+     out.write(chunk);received.update(chunk);offset+=chunk.length;done+=chunk.length;progress("receiving",n,count,done,total);
     }
     out.getFD().sync();
    }
-   if(!Vault.hex(md.digest()).equals(it.hash)){file.delete();throw new Failure("有文件校验失败，未合并。请检查旧手机原件后重试");}
-   stage.add(it.hash);
+   if(!Vault.hex(received.digest()).equals(it.hash)){
+    file.delete();throw new Failure("传输内容校验失败，未合并。请重新扫码，若反复失败请检查旧手机原件");
+   }
   }
-  check();events.on("receiving","校验通过，正在合并收藏夹",99,count,total);
-  int added=db.mergeVerified(index,stage,this::check);
+  check();events.on("receiving","正在复核原件，随后合并收藏夹",99,count,total);
+  int added;
+  try{
+   added=db.mergeVerified(index,stage,this::check,(doneFiles,all)->{
+    long now=System.nanoTime();
+    if(now-lastEvent<250000000L)return;
+    lastEvent=now;
+    events.on("receiving","复核原件 "+doneFiles+" / "+all+" 项",99,count,total);
+   });
+  }catch(InterruptedIOException cancelled){throw cancelled;}
+  catch(IOException failed){
+   check();throw new Failure("新手机原件校验或保存失败，未合并收藏夹。请检查剩余空间并重新扫码");
+  }
   try{ch.send(OK);}catch(Exception ignored){}
   events.on("received","新增 "+added+" 项，合并 "+(count-added)+" 项。已保留新手机原有的收藏。",100,count,total);
  }

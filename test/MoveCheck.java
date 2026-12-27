@@ -36,7 +36,8 @@ public final class MoveCheck {
   Future<?> send,receive;
   Pair(Vault from,Vault to)throws Exception{this(from,to,false);}
   Pair(Vault from,Vault to,boolean interrupt)throws Exception{this(from,to,interrupt,false);}
-  Pair(Vault from,Vault to,boolean interrupt,boolean pauseAtMerge)throws Exception{
+  Pair(Vault from,Vault to,boolean interrupt,boolean pauseAtMerge)throws Exception{this(from,to,interrupt,pauseAtMerge,()->{});}
+  Pair(Vault from,Vault to,boolean interrupt,boolean pauseAtMerge,Runnable beforeMerge)throws Exception{
    final Migration[] ref=new Migration[1];
    a=new Migration(from,(stage,msg,p,n,t)->{
     if(stage.equals("qr"))ticket.add(msg);
@@ -47,7 +48,10 @@ public final class MoveCheck {
     if(stage.equals("waiting")){seen=msg;confirm.countDown();}
     if(stage.equals("received"))received=true;
     if(stage.equals("receiving")&&p>0&&p<99&&firstRequest++==0)resumed=p;
-    if(pauseAtMerge&&stage.equals("receiving")&&msg.contains("合并收藏夹"))ref[0].close();
+    if(stage.equals("receiving")&&msg.contains("合并收藏夹")){
+     beforeMerge.run();
+     if(pauseAtMerge)ref[0].close();
+    }
     if(interrupt&&stage.equals("receiving")&&p>0&&p<99)ref[0].close();
    });
    ref[0]=b;

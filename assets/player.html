@@ -13,8 +13,8 @@ button:active{background:#ffffff29}
 button:focus-visible,#rail:focus-visible{outline:2px solid var(--accent)}
 svg{pointer-events:none;width:24px;height:24px;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
 [hidden]{display:none!important}
-#pad{position:absolute;inset:0;touch-action:none}
-#bars{position:absolute;inset:0;pointer-events:none;transition:opacity .17s ease}
+#pad{position:absolute;top:0;right:0;bottom:0;left:0;touch-action:none}
+#bars{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;transition:opacity .17s ease}
 header,footer{position:absolute;left:0;right:0;padding:0 var(--gutter);text-shadow:0 1px 6px #0008}
 header{top:0;display:flex;align-items:center;padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:54px;background:linear-gradient(#000b,#0006,transparent)}
 #name{flex:auto;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-weight:520;padding:0 8px}
@@ -25,8 +25,9 @@ footer{bottom:0;background:linear-gradient(transparent,#0007 32%,#000c);padding-
 .hide #bars,.locked #bars{opacity:0;visibility:hidden}
 .hide #bars *, .locked #bars *{pointer-events:none}
 #timeline,#tools,.toolset{display:flex;align-items:center}
-#timeline{gap:13px;padding:0 4px;font-size:12px;font-weight:550}
-#rail{position:relative;height:42px;flex:1;cursor:pointer;touch-action:none;--pct:0%}
+#timeline{padding:0 4px;font-size:12px;font-weight:550}
+/* Reserve space for the knob on WebViews without flex gap. */
+#rail{position:relative;margin:0 16px;height:42px;flex:1;cursor:pointer;touch-action:none;--pct:0%}
 #rail:before,#progress{content:"";display:block;position:absolute;top:50%;transform:translateY(-50%);background:#ffffff52;height:4px;left:0;right:0;border-radius:5px}
 #progress{background:var(--accent);width:var(--pct);right:auto}
 #progress:after{content:"";position:absolute;right:0;top:50%;transform:translate(50%,-50%);width:13px;height:13px;border-radius:50%;background:white;box-shadow:0 0 4px #00122c45}
@@ -39,7 +40,7 @@ footer{bottom:0;background:linear-gradient(transparent,#0007 32%,#000c);padding-
 #speed,#fit{padding:0 7px}
 #speed.active,#fit.active,#more.active{color:var(--accent)}
 #unlock{position:absolute;left:var(--gutter);top:50%;transform:translateY(-50%);background:#151d2bd9;color:#fff;width:48px;height:48px;border-radius:50%}
-#framePreview{position:absolute;bottom:calc(50% + 49px);left:50%;transform:translateX(-50%);border-radius:9px;border:1.5px solid #fff9;box-shadow:0 2px 12px #0006;max-height:min(26vh,148px);max-width:min(47vw,196px);pointer-events:none}
+#framePreview{position:absolute;bottom:calc(50% + 49px);left:50%;transform:translateX(-50%);border-radius:9px;border:1.5px solid #fff9;box-shadow:0 2px 12px #0006;max-height:26vh;max-width:47vw;max-height:min(26vh,148px);max-width:min(47vw,196px);pointer-events:none}
 #hud,#status{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;background:#0c111ddd;max-width:90%;padding:11px 18px;border-radius:15px;pointer-events:none}
 #hud strong{display:block;font-size:21px;white-space:nowrap;font-weight:620}
 #hud small{display:block;color:#c7d3e3;font-size:13px;margin-top:3px;white-space:nowrap}
@@ -48,10 +49,10 @@ footer{bottom:0;background:linear-gradient(transparent,#0007 32%,#000c);padding-
 #hud svg{width:19px;height:19px}
 #hud .meter{width:120px;height:4px;background:#ffffff3d;border-radius:4px;margin:10px 0 3px}
 .meter i{display:block;background:var(--accent);height:100%;border-radius:inherit}
-#audioCard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:linear-gradient(145deg,#233550,#070b15);padding:20px;pointer-events:none}
+#audioCard{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:linear-gradient(145deg,#233550,#070b15);padding:20px;pointer-events:none}
 #audioCard svg{width:70px;height:70px;color:var(--accent);stroke-width:1.5}
 #audioCard b{max-width:88%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#shade{position:absolute;inset:0;background:#0004;display:flex;align-items:flex-end;justify-content:center}
+#shade{position:absolute;top:0;right:0;bottom:0;left:0;background:#0004;display:flex;align-items:flex-end;justify-content:center}
 #panel{background:#161c26;width:100%;max-height:93%;border-radius:22px 22px 0 0;padding:12px 20px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
 #panel h2{display:flex;align-items:center;justify-content:space-between;font-size:17px;margin:0 0 10px}
 #panel h2 button{margin-right:-10px}
@@ -67,16 +68,22 @@ footer{bottom:0;background:linear-gradient(transparent,#0007 32%,#000c);padding-
 @media(orientation:landscape){
  body{--gutter:max(26px,env(safe-area-inset-left),env(safe-area-inset-right))}
  #shade{justify-content:flex-end}
- #panel{width:min(375px,64vw);height:100%;max-height:100%;border-radius:19px 0 0 19px;padding:10px 24px 12px}
+ #panel{width:64vw;width:min(375px,64vw);height:100%;max-height:100%;border-radius:19px 0 0 19px;padding:10px 24px 12px}
  #timeline{font-size:14px}
  .toolset{gap:14px}
  .toolset>button{font-size:15px}
  #hud.toast{top:26%}
 }
 @media(max-height:400px){header{padding-top:2px;padding-bottom:28px}footer{padding-bottom:4px;padding-top:24px}#rail{height:34px}.rates button{min-height:39px}#panel .row{min-height:43px}}
-@media(max-width:360px){body{--gutter:12px}.toolset{gap:0}#tools button{font-size:13px;min-width:39px}#timeline{font-size:11px;gap:10px}}
+@media(max-width:360px){body{--gutter:12px}.toolset{gap:0}#tools button{font-size:13px;min-width:39px}#timeline{font-size:11px}#rail{margin:0 14px}}
 @media(max-width:360px){.rates{gap:5px}.rates button{font-size:14px}#panel{padding-inline:13px}}
-@media(orientation:landscape) and (max-width:510px){#panel{width:min(340px,96vw);padding-inline:13px}}
+@media(orientation:landscape) and (max-width:510px){#panel{width:96vw;width:min(340px,96vw);padding-inline:13px}}
+@supports not (width:max(1px,2px)){
+ body{--gutter:16px}
+ header{padding-top:8px}
+ footer{padding-bottom:10px}
+ #panel{padding:12px 16px 20px}
+}
 </style>
 <body>
 <div id="audioCard" hidden><span data-icon="music"></span><b></b></div>

@@ -102,7 +102,7 @@ await p.waitForFunction(()=>!busy);
 assert.equal(await p.evaluate(()=>folderPath()),'改名后/夏天');
 await click('open:1');await click('details');
 await p.fill('#tagField','旅行，海边 旅行');await p.fill('#noteField','蓝色的帆船 <img src="bad">');await p.check('#editCover');
-await p.screenshot({path:path.join(temp,'metadata.png')});await p.click('#saveLabels');await p.waitForSelector('.viewer .noteSummary');
+await p.screenshot({path:path.join(temp,'metadata.png')});await p.click('#saveLabels');await p.waitForFunction(()=>!busy&&!document.querySelector('#annotate'));await p.waitForSelector('.viewer .noteSummary');
 assert.equal(await p.locator('.viewer .noteSummary').textContent(),'#旅行  #海边 · 蓝色的帆船 <img src="bad">');
 assert.equal(await p.locator('img[src=bad]').count(),0);
 assert.equal(await p.evaluate(()=>JSON.parse(Phone.snapshot()).covers[0][1]),1);
@@ -276,6 +276,26 @@ await p.evaluate(()=>offerShare(45,1));await p.selectOption('#target','create');
 assert.deepEqual(await p.evaluate(()=>shareCalls.at(-1)),[45,'旅行/新建',true]);
 console.log('Share target rejects invalid paths and name collisions while preserving nested folders');
 console.log('Phone transfer screens, send confirmation, inbound share, cancel, rename and zoom passed.');
+for(const scope of ['common','private']){
+ const file=path.join(temp,'pages-'+scope+'.json');
+ if(!fs.existsSync(file))continue;
+ const {pages,expected}=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.ok(pages.length>2);
+ const actual=await p.evaluate(pages=>{
+  const old=Phone.snapshot,more=Phone.nextSnapshot;
+  try{
+   Phone.snapshot=Phone.nextSnapshot=()=>JSON.stringify(pages.shift());
+   const merged=readLibrary();delete merged.more;
+   if(pages.length)throw Error('stopped early');
+   return merged;
+  }finally{Phone.snapshot=old;Phone.nextSnapshot=more}
+ },pages);
+ assert.deepEqual(actual,expected);
+ assert.equal(actual.items.length,scope==='private'?148:592);
+ assert.ok(actual.items.every(it=>(it.id%5===0)===(scope==='private')));
+ assert.equal(actual.pinned.length,740);
+ console.log('Paged gallery '+scope+' matches one revision of names, notes, albums, pins, order and covers');
+}
 assert.deepEqual(errs,[]);
 console.log('Phone WebView assets with test bridge passed: empty, LAN, code, close, select, restore, search, album, access opt-in.');
 }finally{await browser.close()}

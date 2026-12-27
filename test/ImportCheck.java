@@ -27,7 +27,7 @@ public final class ImportCheck {
   check(Vault.importName("无后缀",null).equals("无后缀"),"provider has no media type");
   File base=Files.createTempDirectory(Paths.get(args[0]),"import").toFile();
   Vault pickedDb=new Vault(new File(base,"picked"));
-  DeviceLibrary.Entry picked=new DeviceLibrary.Entry(false,MediaDates.cursor(17L,"test.jpg","B","相机",1000L,5L),-1,5);
+  DeviceLibrary.Entry picked=MediaDates.entry(false,"_id _display_name bucket_id bucket_display_name date_added _size".split(" "),17L,"test.jpg","B","相机",1000L,5L);
   check(picked.checkedSize(null,-1)==5&&picked.checkedSize("test.jpg",5)==5,"retain scanned length");
   try{
    pickedDb.receive(new ByteArrayInputStream(new byte[3]),picked.name,"",picked.checkedSize(null,-1));
@@ -38,7 +38,7 @@ public final class ImportCheck {
   check(pickedDb.item(1)==null&&pickedDb.tmp.listFiles().length==0,"partial pick or temporary file left behind");
   pickedDb.receive(new ByteArrayInputStream(new byte[5]),picked.name,"",picked.checkedSize(null,-1));
   check(pickedDb.item(1).size==5&&pickedDb.item(1).name.equals("test.jpg"),"complete photo not saved");
-  DeviceLibrary.Entry unknown=new DeviceLibrary.Entry(false,MediaDates.cursor(20L,null,null,null,0L),-1,-1);
+  DeviceLibrary.Entry unknown=MediaDates.entry(false,"_id _display_name bucket_id bucket_display_name date_added".split(" "),20L,null,null,null,0L);
   check(unknown.checkedSize("now.jpg",42)==42,"second query supplied missing attributes");
   System.out.println("Missing later size, partial stream, changed name/length, successful retry and missing scan metadata passed");
   Vault db=new Vault(new File(base,"gallery"));

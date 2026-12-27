@@ -26,6 +26,8 @@ progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#1468e5
 .item img{width:54px;height:54px;border-radius:8px;object-fit:cover}
 .item span{font-size:14px;color:#657488}.item .good,#state.good{color:#08785b}
 #recent{overflow:auto;max-height:465px;margin-top:16px}
+.pager{margin-top:16px}.pager input{flex:1 1 230px;min-width:120px}
+.pager button{font-size:14px;padding:8px 10px}.pager button:disabled{cursor:default;opacity:.5}
 #access{font-size:14px}#folderForm{margin-top:12px;padding:12px;background:#f4f7fd;border-radius:14px}
 #folderForm input{width:60%}
 .tagline{margin:14px 0 0}.tagline label{min-width:45px}.tagline input{flex:1;min-width:120px}.tagline button{border:0;color:#1a69da;padding-inline:10px}
@@ -35,7 +37,7 @@ progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#1468e5
 <main>
 <form id="pair"><h1>连接你的手机</h1><p>输入手机「电脑直传」页的 8 位配对码</p>
 <input required id="pin" aria-label="配对码" inputmode="numeric" autocomplete="off" pattern="[0-9]{8}" maxlength="8" placeholder="00000000">
-<button class="blue">连接手机</button><div id="message" role="status"></div>
+<button class="blue" id="connect">连接手机</button><div id="message" role="status"></div>
 <small>请保持手机停留在直传页。仅在可信的局域网中使用，此连接未加密。</small></form>
 <div id="workspace" hidden>
 <div class="row"><h1>发送到手机</h1><p id="access" class="right"></p></div>
@@ -53,13 +55,20 @@ progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#1468e5
 <script>
 const $=s=>document.getElementById(s);
 function el(tag,t,cls){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e}
-let session=0;
+let session=0,connecting=false,readPending=false;
+function setConnectState(){
+ $('connect').disabled=connecting;
+ $('pin').disabled=connecting||readPending;
+ $('connect').textContent=connecting?'正在连接…':readPending?'重试连接':'连接手机';
+}
 function expired(){
  if($('workspace').hidden)return;
  session++;loadSeq++;folderRevision++;pendingFolder=null;
- items=[];share=false;$('library').textContent='';$('folders').textContent='';
+ items=[];share=false;pcQuery='';pcPage=0;$('library').textContent='';$('folders').textContent='';
  $('access').textContent='';$('workspace').hidden=true;$('pair').hidden=false;
- $('state').textContent='需重新配对';
+ $('state').textContent='需重新配对';$('state').className='';
+ $('tags').value='';$('folderName').value='';$('folderForm').hidden=true;
+ readPending=false;setConnectState();
  $('message').textContent='直传已过期，请核对手机上的地址并重新配对。未发完的文件需要手动重试。';
  $('pin').value='';$('pin').focus();
 }
@@ -98,12 +107,25 @@ async function load(select,revision=folderRevision){
  share=j.share;items=j.library.items.reverse();render();
 }
 $('pair').onsubmit=async e=>{
- e.preventDefault();$('message').textContent='';
+ e.preventDefault();if(connecting)return;
+ connecting=true;setConnectState();$('message').textContent='';
+ ++loadSeq;
  try{
-  await request('/pair','',{'X-Code':$('pin').value});$('pin').value='';await load();
+  if(!readPending){
+   try{await request('/pair','',{'X-Code':$('pin').value})}
+   catch(err){
+    if(err.status)throw err;
+    // The browser may already have accepted the session cookie.
+    // Reading the library is safe to repeat. Pairing codes are single use.
+   }
+   $('pin').value='';readPending=true;
+  }
+  await load();readPending=false;
   if(failed)$('hint').textContent='请核对文件及原来的保存位置，点击对应的「重试」继续发送。';
- }
- catch(e){$('message').textContent=e.message}
+ }catch(err){
+  if(err.status===403)readPending=false;
+  $('message').textContent=readPending?'暂时无法读取手机图库，请保持手机直传页面开启，点「重试连接」。':err.message;
+ }finally{connecting=false;setConnectState()}
 };
 $('make').onclick=()=>{$('folderForm').hidden=!$('folderForm').hidden;$('folderName').focus()};
 $('folderForm').onsubmit=async e=>{
@@ -115,23 +137,51 @@ $('folderForm').onsubmit=async e=>{
   $('folderForm').hidden=true;$('folderName').value='';
  }catch(e){warn(e)}
 };
+let pcPage=0,pcQuery='';
+const pcLimit=80;
 function render(){
- let lib=$('library');lib.textContent='';if(!share)return;
+ const old=$('recent'),position=old?old.scrollTop:0;
+ const lib=$('library');lib.textContent='';
+ if(!share){pcPage=0;pcQuery='';return}
  const f=$('folders').value;
  const top=el('div',null,'row');const reload=el('button','刷新','right');
  reload.onclick=()=>load().catch(warn);top.append(el('h2','手机图库'),reload);lib.append(top);
- const info=el('p','点右侧加入，可把已有原件归入上面选定的收藏夹。');lib.append(info);
+ const info=el('p',items.length?'点右侧加入，可把已有原件归入上面选定的收藏夹。':'图库里还没有文件。');lib.append(info);
+ const tools=el('div',null,'row pager'),search=el('input'),prev=el('button','上一页'),next=el('button','下一页'),status=el('small');
+ search.type='search';search.id='pcSearch';search.placeholder='搜索文件名或收藏夹';search.setAttribute('aria-label',search.placeholder);search.value=pcQuery;
+ status.setAttribute('role','status');status.id='pcPage';
+ tools.append(search,prev,status,next);tools.hidden=items.length<=pcLimit&&!pcQuery;lib.append(tools);
  const box=el('div');box.id='recent';lib.append(box);
- for(const it of items){
-  const row=el('div',null,'item');
-  if(it.type==='图片'){const im=el('img');im.loading='lazy';im.alt='';im.src='/preview/'+it.id;row.append(im)}
-  const name=el('div',it.name,'name');name.append(el('small',human(it.size)+' · '+(it.albums.join('、')||'未分类')));row.append(name);
-  if(f&&!it.albums.includes(f)){const add=el('button','加入');add.onclick=async()=>{
-   try{await request('/add?'+new URLSearchParams({folder:f,id:it.id}),'');it.albums.push(f);render()}catch(e){warn(e)}
-  };row.append(add)}
-  const down=el('a','下载');down.href='/download/'+it.id;down.download=it.name;row.append(down);box.append(row)
+ function show(scroll=0){
+  const needle=pcQuery.trim().toLowerCase();
+  const filtered=needle?items.filter(it=>it.name.toLowerCase().includes(needle)||it.albums.some(a=>a.toLowerCase().includes(needle))):items;
+  const total=Math.ceil(filtered.length/pcLimit);
+  pcPage=Math.max(0,Math.min(pcPage,total-1));
+  prev.disabled=!pcPage;next.disabled=pcPage+1>=total;
+  status.textContent=total?(pcPage+1)+' / '+total+' 页 · '+filtered.length+' 项':'没有匹配项';
+  const part=document.createDocumentFragment();
+  for(const it of filtered.slice(pcPage*pcLimit,(pcPage+1)*pcLimit)){
+   const row=el('div',null,'item');
+   if(it.type==='图片'){const im=el('img');im.loading='lazy';im.alt='';im.src='/preview/'+it.id;row.append(im)}
+   const name=el('div',it.name,'name');name.append(el('small',human(it.size)+' · '+(it.albums.join('、')||'未分类')));row.append(name);
+   if(f&&!it.albums.includes(f)){
+    const add=el('button','加入');add.onclick=async()=>{
+     add.disabled=true;
+     try{
+      await request('/add?'+new URLSearchParams({folder:f,id:it.id}),'');
+      const current=items.find(item=>item.id===it.id);
+      if(current&&!current.albums.includes(f))current.albums.push(f);
+      render();
+     }catch(e){add.disabled=false;warn(e)}
+    };row.append(add);
+   }
+   const down=el('a','下载');down.href='/download/'+it.id;down.download=it.name;row.append(down);part.append(row);
+  }
+  box.textContent='';box.append(part);box.scrollTop=scroll;
  }
- if(!items.length)info.textContent='图库里还没有文件。';
+ search.oninput=()=>{pcQuery=search.value;pcPage=0;show()};
+ prev.onclick=()=>{pcPage--;show()};next.onclick=()=>{pcPage++;show()};
+ show(position);
 }
 $('folders').onchange=()=>{folderRevision++;pendingFolder=null;render()};
 $('clearTags').onclick=()=>{$('tags').value='';$('tags').focus()};
@@ -218,5 +268,5 @@ document.ondrop=async e=>{
  }catch(e){$('hint').textContent='本批未发送，部分内容无法读取，请改用选择文件或文件夹。'}
 };
 window.onbeforeunload=e=>{if(busy){e.preventDefault();e.returnValue=''}};
-load().catch(()=>{$('state').textContent='等待配对';$('pin').focus()});
+load().catch(()=>{if(loadSeq===1&&!connecting){$('state').textContent='等待配对';$('pin').focus()}});
 </script></html>

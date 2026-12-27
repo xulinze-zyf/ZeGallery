@@ -1,8 +1,49 @@
-# 拾光 1.9.0 开发与测试记录
+# 拾光 1.9.2 开发与测试记录
 
 返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
 
-本版本沿用原包名 app.shiguang.local，versionCode 为 22。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+本版本沿用原包名 app.shiguang.local，versionCode 为 24。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.9.2 故障修复与回归测试
+
+- Vault 在提交时复制目录表，单项编辑只分离实际发生改动的记录。已发布目录供读取、备份、快照共享，所有可变集合的写入必须先经过 writable。新建空记录与单值记录不分配散列表。见 CatalogEditCheck、LibraryModelCheck 和 SnapshotCheck。
+- 恢复时先读完并校验 ZIP，再分配合并目录。备份与换机在最后一个文件收到后，复读此次要使用的本机原件和暂存内容。换机继续使用 SG2，接收时核对已有前缀和新分块。损坏的完整暂存或过长暂存会先释放，复核阶段可取消。见 BackupRecordsCheck、MoveIntegrityCheck 和 MoveCheck。
+- 电脑直传把可见目录按原有 JSON 格式逐段写入响应，网页对超过 80 条的列表分页并提供本地搜索。发送模式不输出原件记录。见 PCIndexCheck、pc-pages.cjs 和 transfer.cjs。
+- 选图时对权限范围缩小留下的未核对勾选给出选择。大图编辑保留当前项和缩放，退出后重新按筛选条件显示。另存与播放器返回时，重建的普通图库会等待验证并复查目标。播放器保留同一任务中的静音、亮度和位置。见 journey.cjs、viewer-context.cjs、phone.cjs 和 player.cjs。
+- 旧版 Android WebView 的图库与播放器控制层增加绘制兼容处理，视频仍使用硬件纹理。图列表在主区域滚动。没有原生照片方向支持的 WebView 读取 JPEG 的 EXIF，页面根据请求序号应用显示变换。见 orientation.cjs 和[设备记录](docs/v1.9.2.md)。
+
+### 一次运行本版本的回归测试
+
+在已配置 JDK、Node.js、Playwright、Chrome 和带 libx264 的 FFmpeg 的 Windows 终端运行以下命令。测试目录由脚本在 scratch 下独立创建。无需连接手机或提供签名材料。
+
+```powershell
+./test/run-audit.ps1 -Platform "$env:ANDROID_HOME/platforms/android-35/android.jar"
+```
+
+可用 `-TestVideo` 指定自行生成的 46 秒无声测试 MP4，省去 FFmpeg 生成步骤。脚本包括 29 次 JVM 测试运行与 14 组浏览器测试。旧版样本升级和 Android 模拟器测试独立执行。详见[版本检查说明](docs/v1.9.2.md)。
+
+LibraryModelCheck 默认使用三组种子，共执行 900 步。扩展检查可在上面脚本完成后执行以下命令。将 `$work` 设为脚本输出的 Test workspace 路径。扩展运行包括默认种子，统计时不重复相加。
+
+```powershell
+$cp = "$work/classes;lib/zxing-core-3.5.3.jar;$env:ANDROID_HOME/platforms/android-35/android.jar"
+java -Xmx160m -cp $cp app.shiguang.local.LibraryModelCheck $work 50
+```
+
+另可使用 `VersionMoveCheck` 测试较早版本和本版之间的双向换机。将不同版本的 `src` 分别编译到独立目录，不能混用已编译的类。下例的 `$earlier` 指向其中一个旧版本的类目录。测试使用回环连接和独立类加载器，不需要手机。
+
+```powershell
+java -Xmx160m -cp $cp app.shiguang.local.VersionMoveCheck $work $earlier
+```
+
+## 1.9.1 故障修复与回归测试
+
+- 播放器从应用内固定地址加载控制页，避免系统 WebView 丢弃页面。旧版 WebView 使用兼容布局显示缩略图。组件缺失时提供恢复指引。应用在系统文件选择器内被回收后，等待页面就绪和解锁，重新核对目录版本，必要时再次验证身份。
+- 数据操作提交前在图库锁内核对普通或隐私范围。恢复前在锁外检查原件，进入锁后复查对应项目。导出前核对目录版本与权限。检查大型原件或等待外部文件提供方时，界面可以读取已发布的目录。相关测试见 ScopeCheck、SlowProviderCheck、OriginalCheck。
+- 本机目录、镜像和换机目录流式读写，保留 Shiguang/3 格式与 SG2 换机协议。界面从同一份目录分批读取，单批以 96 Ki 个字符为目标，保持一条记录完整。原始目录上限仍为 32 MiB。见 LargeIndexCheck、LargeMoveCheck、SnapshotCheck 和 phone.cjs。
+- 导入时分组写入目录，每组达到 16 项、累计达到 16 MiB 或完成某一项时距上次提交已满约 1.5 秒就提交。没有变化的重复导入跳过目录改写，缺失或损坏的原件仍会被同内容的完整副本修复。手机、电脑、备份合并和换机在登记之前检查暂存内容。见 BatchImportCheck、ImportCheck、MediaDates、StagingCheck。
+- 导入、合并和换机在移动新增原件前写入带摘要的哈希列表，只登记当时未被引用且路径不存在的文件。重启时以有效目录为准，仅清理未提交的新增副本，换机文件退回可续传位置。永久删除的清单仅包含用户确认的项目。不会扫描删除无清单的旧文件。进程中止测试见 InstallCheck 和 PurgeCheck，未模拟硬件断电。
+- 备份校验会比对 ZIP 本地条目与中央目录的内容摘要、长度和结构，拒绝无效状态、排序与封面记录。普通图库备份保留所用目录的排列。长文件名截断避开 UTF-16 代理对。见 DataEdgeCheck、SafetyCheck 和 SequenceCheck。
+- 电脑直传恢复连接时避免重复配对或沿用上次的标签输入。见 reconnect.cjs 和 transfer.cjs。
 
 ## 1.9.0 数据安全中心、验证与隐私
 
@@ -94,7 +135,7 @@ test/delete.cjs 检查单项、多选、取消、失败、私密范围、快速�
 ## 1.8.1 倍速与原件检查
 
 播放速度新增 0.25×，共十档。test/player.cjs 用本地 MP4 检查四分之一倍速的播放时间、暂停选择和临时 2 倍速恢复。安卓实际可用速度取决于平台播放器和文件。
- 
+
 Main 将系统交付的输入流交给 Vault.receive。电脑端文件上传按字节切片，Transfer 在重组后交给 Vault.commit。大图和播放器都从原件路径读取。test/OriginalCheck.java 比较 JPEG 与 MP4 在导入、重复导入、重启、另存、ZIP 恢复和本机回环迁移后的内容。test/transfer.cjs 用相同样本核对浏览器直传后下载到的文件。测试未覆盖具体手机、相册提供方或第三方应用在交给拾光之前对文件进行的处理。
 
 ## 1.8 视频与音频播放
@@ -133,7 +174,7 @@ DeviceLibrary 仅在用户打开应用内选图页后读取已授权的 MediaSto
 
 ## 隐私与兼容
 
-索引格式 Shiguang/3 读取 Shiguang/1 和 Shiguang/2。新增 H 记录表示受保护项目，原件继续按 SHA-256 存放。两部手机在迁移前建议先升级到 1.9.0。隐私属性在合并时取并集，普通重复导入不会改变隐私项目或其回收站状态。普通收藏夹名称仍可见。完整 ZIP 包含隐私项目和两类回收站，未加密。手机迁移保留隐私标记并跳过回收站。电脑网页直传使用局域网 HTTP，无法读取隐私项目。
+索引格式 Shiguang/3 读取 Shiguang/1 和 Shiguang/2。新增 H 记录表示受保护项目，原件继续按 SHA-256 存放。两部手机在迁移前建议先升级到相同版本。隐私属性在合并时取并集，普通重复导入不会改变隐私项目或其回收站状态。普通收藏夹名称仍可见。完整 ZIP 包含隐私项目和两类回收站，未加密。手机迁移保留隐私标记并跳过回收站。电脑网页直传使用局域网 HTTP，无法读取隐私项目。
 
 DeviceCheck 在 Android 11 及以上使用系统生物识别或锁屏凭据，旧版使用系统锁屏验证。相关文档见 [Android 身份验证](https://developer.android.com/identity/sign-in/biometric-auth)。应用锁默认关闭，PrivateGallery 为单独且不导出的验证页面。使用窗口截图保护、退到后台重锁及按范围过滤的原件读取。此功能不提供独立文件加密。系统锁屏凭据和生物特征均由 Android 管理。
 

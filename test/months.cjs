@@ -50,7 +50,10 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
   await click('olderMonth');assert.deepEqual(await match(),['p5']);
   await click('newerMonth');await click('close');assert.equal(await page.locator('.chosenCount').count(),2);
   assert.deepEqual(await selected(),['p1','v2']);
-  await click('pickReview');assert.deepEqual(await match(),['p1','v2']);await click('pickReview');
+  await click('pickReview');assert.deepEqual(await match(),['p1','v2']);
+  assert.equal(await page.locator('#pickDate').textContent(),'按勾选顺序','Mixed months must not be labeled with the first item’s added date');
+  await click('pickReview');
+  assert.equal(await page.locator('#pickDate').textContent(),'无拍摄日期时按添加时间');
   await click('month:0');assert.deepEqual(await match(),['p4']);assert(await button('olderMonth').isDisabled());
   await click('pick:p4');await click('allDates');assert.equal(await page.locator('.pickTile').count(),7);
   await click('months');await click('month:202512');
@@ -81,8 +84,23 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
    target.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}));
   });
   assert.equal(await page.locator('.monthCard').count(),211);
+  await page.evaluate(()=>{
+   // Exercise an unstable implementation of sort for the 95 equal capture
+   // dates. The media provider's order is the secondary key.
+   window.originalSort=Array.prototype.sort;
+   Array.prototype.sort=function(compare){
+    if(this.length===95&&this[0]?.bucket)this.reverse();
+    return originalSort.call(this,compare);
+   };
+  });
   await click('month:201712');
   assert.equal((await match()).length,95);
+  const order=await page.evaluate(()=>{
+   Array.prototype.sort=window.originalSort;
+   const rank=new Map(picker.entries.map((e,i)=>[e.id,i]));
+   return picker.matches.every((e,i,list)=>!i||rank.get(e.id)>rank.get(list[i-1].id));
+  });
+  assert(order,'Identical capture times changed the selection order');
   await page.evaluate(()=>document.querySelector('#pickScroll').scrollTop=505);
   await page.waitForTimeout(200);
   const item=await page.evaluate(()=>picker.matches[40].id);
@@ -90,6 +108,8 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
   assert.equal(await page.evaluate(()=>document.querySelector('#pickScroll').scrollTop),offset);
   await click('month:201712');assert.equal(await page.evaluate(()=>document.querySelector('#pickScroll').scrollTop),505);
   await page.evaluate(()=>{pickerPaused();testMedia.files=testMedia.files.filter(i=>!picker.selected.has(i[0]));Phone.mediaStart('',false)});
+  await page.waitForSelector('[data-go="usePartial"]');
+  assert.deepEqual(await selected(),[item]);await click('usePartial');
   await page.waitForSelector('.pickTile');
   assert.deepEqual(await selected(),[]);assert.equal((await match()).length,94);
   await page.evaluate(()=>goBack());await page.evaluate(()=>goBack());

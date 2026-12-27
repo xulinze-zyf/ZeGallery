@@ -128,6 +128,12 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),ass
   for(const [width,height] of [[320,568],[568,320],[390,816]]){
    await page.setViewportSize({width,height});await wait(100);
    assert(await evalp(()=>document.querySelector('#tools').scrollWidth<=document.querySelector('#tools').clientWidth));
+   assert(await evalp(()=>{
+    const line=document.getElementById('timeline');line.style.gap='0px';
+    const rail=document.getElementById('rail').getBoundingClientRect();
+    const left=document.getElementById('now').getBoundingClientRect(),right=document.getElementById('total').getBoundingClientRect();
+    line.style.removeProperty('gap');return rail.left-left.right>12&&right.left-rail.right>12&&rail.width>100;
+   }),'knob covers the time labels on a WebView without flex gap');
    await tap('#speed');
    assert(await evalp(()=>Array.from(document.querySelectorAll('.rates button')).every(n=>n.scrollWidth<=n.clientWidth&&n.getBoundingClientRect().bottom<=innerHeight)));
    await tap('[data-rate="0.25"]');assert.equal(await evalp(()=>clip.playbackRate),.25);

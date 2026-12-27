@@ -8,12 +8,16 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 
 ## 下载安装
 
+> **1.9.2 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0、10、15、16 模拟器上分项测试。试用前请在应用之外保留重要原件，并验证导出的备份。详见[测试范围与已知限制](docs/v1.9.2.md)。
+>
+> **Pre-release 1.9.2 has not been tested on a physical Android device.** Keep a separate copy of important files before upgrading.
+
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
-| [1.9.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.9.0) | [下载 1.9.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.0/ZeGallery-1.9.0.apk) | 试用数据安全中心、备份验证和隐私保护 |
+| [1.9.2 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.9.2) | [下载 1.9.2](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.2/ZeGallery-1.9.2.apk) | 试用换机与备份复核、大图整理、视频播放和旧系统兼容性修复 |
 
-> **1.9.0 尚未在安卓真机上完成测试。** 已通过 JVM、浏览器模拟接口和 APK 签名检查。系统验证、防截屏、覆盖安装、系统文件读写和双机换机仍待实测。重要原件请先另存可读取的副本。详见[本次测试范围与已知限制](docs/v1.9.0.md)。
+[1.9.2 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.2/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
@@ -45,7 +49,14 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「＋ → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。
 
-### 1.9.0 预发布版新增功能
+### 1.9.2 预发布版改进
+
+- 换机和恢复备份在合并前再次核对原件。进度停留在 99% 时，请让两端保持在换机页面，等双方都确认完成。
+- 从喜欢、标签或搜索结果打开图片，加入收藏夹或修改标签后仍停留在当前图片。照片访问权限缩小时可以保留导入草稿。
+- 降低大图库编辑、恢复和电脑浏览时的内存占用。修复旧版 WebView 下照片方向、底部导航和视频控件的显示问题。
+- 包含 [1.9.1 的修复](docs/v1.9.1.md)。具体复现条件与验证结果见 [1.9.2 测试说明](docs/v1.9.2.md)。
+
+### 1.9.0 起提供的数据安全与隐私功能
 
 - 在「设置 → 数据安全中心」检查本机原件，或只读验证一份已导出的 ZIP。导出与读回验证分别记录。
 - 可选择完整备份或仅备份普通图库。后者会排除隐私收藏、回收站及未使用的收藏夹，保留普通原件的标签和备注。
@@ -84,6 +95,6 @@ This project is source-available under a [custom license](LICENSE). Commercial u
 | 组件 | 用途 | 原许可 |
 | --- | --- | --- |
 | [ZXing Core 3.5.3](https://github.com/zxing/zxing) | 二维码生成及识别 | [Apache 2.0](lib/Apache-2.0.txt) · [声明](assets/ZXing-NOTICE.txt) |
-| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L2898) |
+| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L3017) |
 
 这些第三方组件仍按各自的许可使用。

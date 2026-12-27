@@ -79,7 +79,7 @@ final class Transfer implements Closeable {
   switch(status){case 200:return "OK";case 403:return "Forbidden";case 409:return "Conflict";case 206:return "Partial Content";case 404:return "Not Found";default:return "Bad Request";}
  }
  static void head(OutputStream o,int status,String mime,long len,String extra)throws IOException{
-  String header="HTTP/1.1 "+status+" "+reason(status)+"\r\nContent-Type: "+mime+"\r\nContent-Length: "+len+
+  String header="HTTP/1.1 "+status+" "+reason(status)+"\r\nContent-Type: "+mime+(len<0?"":"\r\nContent-Length: "+len)+
    "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nCross-Origin-Resource-Policy: same-origin\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n"+extra+"\r\n";
   o.write(header.getBytes(StandardCharsets.US_ASCII));
  }
@@ -99,7 +99,7 @@ final class Transfer implements Closeable {
   json(o,200,"{}","Set-Cookie: sg_private="+secret+"; HttpOnly; SameSite=Strict; Path=/\r\n");changed.run();
  }
  private void serve(Socket s){
-  try(Socket closing=s;BufferedInputStream in=new BufferedInputStream(s.getInputStream(),65536);OutputStream o=s.getOutputStream()){
+  try(Socket closing=s;BufferedInputStream in=new BufferedInputStream(closing.getInputStream(),65536);OutputStream o=closing.getOutputStream()){
    String[] req=line(in).split(" ");if(req.length!=3)return;
    Map<String,String> h=new HashMap<>();
    for(int i=0;i<48;i++){
@@ -120,7 +120,11 @@ final class Transfer implements Closeable {
    Map<String,String> q=new HashMap<>();
    if(split.length>1)for(String p:split[1].split("&")){String[] a=p.split("=",2);if(a.length==2)q.put(a[0],Vault.dec(a[1]));}
    if(!post&&path.equals("/library")){
-    ok(o,"{\"share\":"+share+",\"defaultFolder\":"+Vault.quote(preferred)+",\"library\":"+vault.snapshot(share,false)+"}");return;
+    // Connection: close delimits this streamed response. No second copy or counting pass.
+    head(o,200,"application/json; charset=utf-8",-1,"");
+    Writer out=new BufferedWriter(new OutputStreamWriter(o,StandardCharsets.UTF_8),16384);
+    out.write("{\"share\":"+share+",\"defaultFolder\":"+Vault.quote(preferred)+",\"library\":");
+    vault.writePC(out,share);out.write('}');out.flush();return;
    }
    if(!post&&share&&(path.startsWith("/download/")||path.startsWith("/preview/"))){
     Vault.Item it=vault.scopedItem(Integer.parseInt(path.substring(path.lastIndexOf('/')+1)),false);
@@ -193,6 +197,10 @@ final class Transfer implements Closeable {
     Vault.space(vault.tmp,total);
     u=new Upload(vault.tmp);partials.put(key,u);
    }
+   if(!u.file.isFile()||u.file.length()!=u.offset){
+    partials.remove(key);u.file.delete();
+    return "{\"next\":0}";
+   }
    u.touched=System.nanoTime();
    if(u.offset==start){
     try{
@@ -206,7 +214,9 @@ final class Transfer implements Closeable {
    }
    if(u.offset<total)return "{\"next\":"+u.offset+"}";
    try{
-    Vault.Result result=vault.commit(u.file,Vault.hex(u.digest.digest()),name,folder,tags);
+    Vault.Result result=vault.commit(u.file,Vault.hex(u.digest.digest()),name,folder,tags,()->{
+     if(stopped)throw new InterruptedIOException("直传已关闭");
+    });
     String reply="{\"next\":"+total+",\"done\":true,\"duplicate\":"+result.duplicate+"}";
     if(done.size()>4096)done.clear();
     done.put(key,reply);received++;changed.run();return reply;

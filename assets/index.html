@@ -7,7 +7,8 @@
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;font:16px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#17191f;background:#ecf0f5;--blue:#1468e5;--muted:#7d8491;--line:#eaeef2}
-body{height:100vh;height:100dvh;display:grid;place-items:center;overscroll-behavior:none}
+/* An implicit grid row expands to the whole library in older WebViews. */
+body{overscroll-behavior:none}
 button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:disabled{opacity:.32;cursor:default}
@@ -18,8 +19,7 @@ svg{width:23px;height:23px;flex:none;stroke:currentColor;stroke-width:1.9;fill:n
 h1,h2,h3,p{margin:0}
 h1{font-size:29px;letter-spacing:-1px;line-height:44px}
 h2{font-size:18px;line-height:26px}
-#app{display:flex;flex-direction:column;width:min(100vw,414px);height:min(94dvh,854px);background:#fff;position:relative;isolation:isolate;overflow:hidden;border-radius:27px;box-shadow:0 14px 68px #24385c1c,0 0 0 1px #111c3320;padding-top:env(safe-area-inset-top)}
-@media(max-width:600px),(max-height:570px){#app{width:min(100vw,520px);height:100dvh;border-radius:0;box-shadow:none}}
+#app{display:flex;flex-direction:column;width:100%;height:100%;background:#fff;position:relative;isolation:isolate;overflow:hidden;padding-top:env(safe-area-inset-top)}
 header{padding:14px 18px 0;background:#fff;border-bottom:1px solid var(--line)}
 .line{display:flex;align-items:center;gap:8px;min-height:48px}
 .grow{flex:1;min-width:0}
@@ -40,7 +40,7 @@ header{padding:14px 18px 0;background:#fff;border-bottom:1px solid var(--line)}
 .grid[data-block]{align-content:start;overflow-anchor:none}
 .grid[data-block]+.grid[data-block]{margin-top:4px}
 .thumb,.emptyimg{position:relative;display:block;aspect-ratio:1;overflow:hidden;border-radius:7px;background:#eff3f9;min-width:0;isolation:isolate}
-.pic{position:absolute;inset:0;display:block;overflow:hidden;pointer-events:none;user-select:none}
+.pic{position:absolute;top:0;right:0;bottom:0;left:0;display:block;overflow:hidden;pointer-events:none;user-select:none}
 .pic img{display:block;position:absolute;max-width:none;pointer-events:none;user-select:none}
 .pic .normal{width:100%;height:100%;object-fit:cover}
 .fav,.duration,.kind{position:absolute;bottom:6px;color:white;filter:drop-shadow(0 1px 3px #0006);font-size:12px;font-weight:600}
@@ -51,7 +51,7 @@ header{padding:14px 18px 0;background:#fff;border-bottom:1px solid var(--line)}
 .check{position:absolute;right:7px;top:7px;border-radius:50%;width:23px;height:23px;border:1.5px solid white;box-shadow:0 1px 4px #1225483a;display:grid;place-items:center;background:#10213a30}
 .check svg{width:15px;height:15px;stroke-width:3;color:white}
 .picked .check{background:var(--blue)}
-.picked .pic:after{content:"";position:absolute;inset:0;border-radius:7px;border:3px solid var(--blue);background:#2164db22}
+.picked .pic:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:7px;border:3px solid var(--blue);background:#2164db22}
 .note{width:100%;height:100%;display:flex;flex-direction:column;gap:5px;text-align:left;padding:14% 10%;background:repeating-linear-gradient(transparent 0 18px,#bd8f6012 18px 19px),#fcf4df;color:#6b482d;font-size:clamp(13px,3.5vw,17px)}
 .note svg{width:20px;margin-bottom:5px}
 .note small{font-size:11px}
@@ -75,7 +75,7 @@ nav .batch{font-size:14px;color:var(--blue);min-height:44px;font-weight:600;whit
 .empty b{font-size:17px;color:#343842}
 .ellipsis{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #layer:empty,#notice:empty{display:none}
-#layer{position:absolute;inset:0;z-index:3;display:flex;align-items:end;background:#101c304f}
+#layer{position:absolute;top:0;right:0;bottom:0;left:0;z-index:3;display:flex;align-items:flex-end;background:#101c304f}
 .sheet{width:100%;max-height:85%;overflow-y:auto;padding:14px 20px calc(20px + env(safe-area-inset-bottom));background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -5px 30px #1328440b}
 .sheet h2{font-size:20px}
 .sheet .item{display:flex;width:100%;justify-content:start;gap:13px;text-align:left;min-height:60px;font-size:16px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -100,10 +100,9 @@ nav .batch{font-size:14px;color:var(--blue);min-height:44px;font-weight:600;whit
 .viewer .details small{color:#b5bbc7}
 @media(max-width:354px){.tabs{gap:19px}.group{padding:15px 14px 8px}nav{padding-inline:9px;gap:8px}.note{padding-top:9%} .note small{display:none}}
 html,body{width:100%;height:100%;background:#fff;overflow:hidden}
-#app{width:100%;height:100%;border-radius:0;box-shadow:none}
-#main{-webkit-overflow-scrolling:touch}
+#main{min-height:0;-webkit-overflow-scrolling:touch}
 .thumb{width:100%}
-#busy:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;background:#f6f9ffed;color:#135bbc;z-index:10;font-size:17px;font-weight:600;text-align:center}
+#busy:not([hidden]){position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;background:#f6f9ffed;color:#135bbc;z-index:10;font-size:17px;font-weight:600;text-align:center}
 .danger{background:#c43838}
 .empty .primary{width:74%;max-width:240px}
 .empty span,.empty .plain{font-size:14px}
@@ -121,7 +120,7 @@ nav .batch{font-size:14px}
 .playback{position:relative;width:100%;aspect-ratio:1;display:grid;place-items:center}
 .playback .play{background:#0009;color:white;border-radius:24px;padding:14px 22px;z-index:1}
 .playback svg{fill:white}
-.view img.normal{object-fit:contain}
+.view img.normal{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
 .viewer .details{min-width:0}
 .sheet h2{overflow-wrap:anywhere;max-height:5em;overflow:hidden}
 #lan{min-height:120px}
@@ -131,7 +130,7 @@ nav .batch{font-size:14px}
 .movechoice small{margin-top:4px;color:#53647a;font-size:13px}
 .movechoice .square{background:#fff;width:46px;height:46px}
 .movechoice>svg{margin-left:auto;color:#8596ac;width:18px}
-.moveqr{width:min(59vw,32vh,242px);image-rendering:pixelated;display:block;margin:5px auto;border-radius:14px}
+.moveqr{width:59vw;max-width:242px;width:min(59vw,32vh,242px);image-rendering:pixelated;display:block;margin:5px auto;border-radius:14px}
 .sheet .center{text-align:center}
 .sheet .movebar{width:100%;height:9px;appearance:none;border:0;border-radius:6px;background:#e0e8f6;overflow:hidden}
 .movebar::-webkit-progress-bar{background:#e0e8f6}
@@ -301,9 +300,9 @@ nav .batch{font-size:14px}
 .pickTile{display:block;position:relative;overflow:hidden;border-radius:5px;min-width:0;background:#e7edf5;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
 .pickTile:active{opacity:1}
 .pickTile>*{pointer-events:none}
-.pickTile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
+.pickTile img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
 .pickTile .check{top:4px;right:4px;height:19px;min-width:19px;width:auto;padding:0 3px;border-radius:16px;font-size:11px;font-weight:600;color:white;display:grid;place-items:center;background:#12182436;border:1.4px solid #fff;box-shadow:0 1px 3px #0003;z-index:1}
-.pickTile[aria-pressed="true"]:after{content:"";position:absolute;inset:0;background:#126cff32;border:2px solid #176ef5;border-radius:inherit;pointer-events:none}
+.pickTile[aria-pressed="true"]:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#126cff32;border:2px solid #176ef5;border-radius:inherit;pointer-events:none}
 .pickTile[aria-pressed="true"] .check{background:#176ef5}
 .pickTile .duration{font-size:10px;bottom:3px;right:3px;padding:1px 3px;gap:2px;border-radius:4px}
 .pickTile .duration svg{width:9px;height:9px}
@@ -344,7 +343,7 @@ nav .batch{font-size:14px}
 .monthYear{display:flex;align-items:baseline;gap:10px;margin:0;padding:13px 0 10px}
 .monthYear b{font-size:20px;font-weight:680;letter-spacing:-.3px}
 .monthYear small{font-size:13px;color:#687688}
-.monthStrip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(42%,200px),1fr));gap:16px 12px;padding:0 0 10px}
+.monthStrip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-columns:repeat(auto-fill,minmax(min(42%,200px),1fr));gap:16px 12px;padding:0 0 10px}
 .monthCard{display:block;text-align:left;min-width:0;touch-action:pan-y;-webkit-tap-highlight-color:transparent;color:inherit}
 .monthCard:active{opacity:.92}
 .monthCard *{pointer-events:none}
@@ -353,7 +352,7 @@ nav .batch{font-size:14px}
 .monthArt.trio{grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
 .monthArt.trio>i:first-child{grid-row:span 2}
 .monthArt i{display:grid;place-items:center;position:relative;background:#e9eef5;overflow:hidden;color:#8194a9}
-.monthArt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
+.monthArt img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;-webkit-user-drag:none}
 .monthArt .clip{position:absolute;bottom:4px;left:4px;display:grid;place-items:center;padding:3px;border-radius:6px;background:#12192577;color:#fff}
 .monthArt .clip svg{fill:currentColor;width:10px;height:10px}
 .monthArt .chosenCount{position:absolute;top:6px;right:6px;border:1px solid #ffffffd9;background:#1769e9;color:white;font-size:11px;font-weight:550;border-radius:14px;display:flex;align-items:center;padding:2px 7px;gap:3px;box-shadow:0 1px 4px #0a14252b}
@@ -364,7 +363,14 @@ nav .batch{font-size:14px}
 .dim .monthCaption small,.dim .monthYear small{color:#aebbd0}
 .dim .monthArt,.dim .monthArt i{background:#202b38}
 @media(max-width:359px){.stepMonth button{width:31px}.stepMonth b{font-size:16px;min-width:87px}.pickerTop .monthSelect{font-size:13px}.pickMeta{gap:5px}.pickMeta .openMonths{margin-right:0}.monthStrip{gap:13px 9px}}
-@supports not (aspect-ratio:1){.monthArt{height:28vw}}
+/* Older system WebViews need an in-flow box for absolutely positioned previews. */
+@supports not (aspect-ratio:1){
+ .monthArt{height:28vw}
+ .grid .thumb:before,.album .thumb:before,.reviewGrid .thumb:before,.photoLine .thumb:before{content:"";display:block;padding-top:100%;pointer-events:none}
+ .album .thumb:before{padding-top:78.74%}
+ .branch .album .thumb:before{padding-top:74.07%}
+ .playback{height:100%;max-height:100vw;grid-template-rows:minmax(0,1fr) auto}
+}
 #pickExtra{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 13px 6px;min-height:34px}
 #pickExtra[hidden],#rangeStatus[hidden],.dayList:empty{display:none}
 #pickExtra button{font-size:13px;color:#455770;gap:5px;min-height:34px;white-space:nowrap}
@@ -382,11 +388,11 @@ nav .batch{font-size:14px}
 .pickTile .knownMark{position:absolute;left:3px;bottom:3px;background:#111c30b8;color:white;border-radius:4px;padding:1px 3px;font-size:10px;white-space:nowrap}
 .pickTile .duration~.knownMark{top:3px;bottom:auto;left:2px}
 .pickTile.rangeFirst{box-shadow:0 0 0 3px #fbbf24 inset}
-.pickTile.rangeFirst:before{content:"起点";position:absolute;z-index:2;inset:auto 0 0 0;line-height:20px;font-size:11px;background:#ffcb54;color:#493211}
+.pickTile.rangeFirst:before{content:"起点";position:absolute;z-index:2;right:0;bottom:0;left:0;line-height:20px;font-size:11px;background:#ffcb54;color:#493211}
 #rangeStatus{display:flex;align-items:center;padding:0 12px;margin:0 10px 8px;background:#e7f1ff;color:#125ec3;border-radius:11px;font-size:13px;flex:none}
 #rangeStatus button{font-size:13px;min-height:36px;height:36px}
 .pickShade,#peekPhoto{z-index:4}
-.pickShade{position:absolute;display:flex;align-items:end;inset:0;background:#0c172c66}
+.pickShade{position:absolute;display:flex;align-items:flex-end;top:0;right:0;bottom:0;left:0;background:#0c172c66}
 .pickShade .sheet{max-height:94%}
 .pickShade .shareTo{margin:0}
 .dayList{position:relative;overflow:auto;overscroll-behavior:contain;margin-top:8px;max-height:45vh}
@@ -394,9 +400,9 @@ nav .batch{font-size:14px}
 .dayButton i{width:21px;height:21px;border-radius:50%;font-style:normal}
 .dayTotal{font-size:13px;color:#627187}
 .dayButton[aria-pressed=true] .dayTotal{color:var(--blue)}
-#peekPhoto{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090d15f5;padding:12px 14px 22px;pointer-events:none;color:white}
+#peekPhoto{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#090d15f5;padding:12px 14px 22px;pointer-events:none;color:white}
 .peekStage{width:100%;flex:1;min-height:0;position:relative;margin-bottom:14px}
-.peekStage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.peekStage img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:contain}
 #peekPhoto .ellipsis{max-width:96%;font-size:15px}
 #peekPhoto small{color:#bdc8d8;margin-top:6px}
 .viewer.immersive{padding:0;background:#000}
@@ -472,12 +478,12 @@ nav .batch{font-size:14px}
 #orderScroll{flex:1;overflow:auto;position:relative;min-height:0;overscroll-behavior:contain;user-select:none;overflow-anchor:none}
 #orderGrid{position:relative;margin:0 8px}
 .photoLine{position:absolute;left:0;right:0;display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr))}
-.orderTarget{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;color:white}
+.orderTarget{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;touch-action:pan-y;color:white}
 .orderTarget>svg{position:absolute;bottom:8px;left:6px;fill:white;filter:drop-shadow(0 1px 3px #0006);width:19px}
 .photoNumber{position:absolute;top:5px;left:5px;background:#0c162e9e;font-size:12px;color:#fff;min-width:22px;text-align:center;padding:2px 5px;border-radius:8px}
 .movePhoto{position:absolute;right:0;bottom:0;width:44px;height:44px;display:grid;place-items:center;touch-action:none;cursor:grab}
 .movePhoto i{border-radius:10px;background:#12213ac9;color:#fff;display:grid;place-items:center;height:31px;width:32px}
-.orderStart:after,.orderAim:after{content:"";position:absolute;inset:0;background:#2680ff38;border:3px solid #1779ff;border-radius:inherit;pointer-events:none}
+.orderStart:after,.orderAim:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:#2680ff38;border:3px solid #1779ff;border-radius:inherit;pointer-events:none}
 .orderAim:after{background:#47cc9a50;border-color:#23cb95}
 .orderGhost{position:absolute;left:0;top:0;opacity:.88;z-index:6;pointer-events:none;box-shadow:0 4px 18px #0005}
 .orderEnd{justify-content:center;border-top:1px solid var(--line);padding:6px}
@@ -495,7 +501,7 @@ nav .batch{font-size:14px}
 nav.selectionTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:6px 12px calc(8px + env(safe-area-inset-bottom))}
 nav .batch.deleteTool{color:#cb3131}
 .dim nav .batch.deleteTool{color:#ff9292}
-#removeShade,#fileShade{position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end;background:#07122173}
+#removeShade,#fileShade{position:absolute;top:0;right:0;bottom:0;left:0;z-index:5;display:flex;align-items:flex-end;background:#07122173}
 #removeShade .sheet{max-height:95%;padding:18px 20px calc(10px + env(safe-area-inset-bottom))}
 #removeShade h2{font-size:19px;line-height:1.45}
 #removeShade p{margin:11px 0 15px;font-size:14px;line-height:1.65}
@@ -507,6 +513,14 @@ nav .batch.deleteTool{color:#cb3131}
 .dim #removeShade .onlyHere{background:#1e3450;color:#9dc7ff}
 #removeShade .mutebtn{margin:6px auto 0;width:100%;font-size:15px}
 @media(max-height:460px){.viewer .viewActions button{height:44px}.viewer .viewActions{padding-top:0}.viewer .details{padding-block:4px}.quickMeta .deleteTool{min-height:32px}}
+@supports not (padding:env(safe-area-inset-top)){
+ nav{padding:9px 22px 11px}
+ .sheet{padding:14px 20px 20px}
+ .viewer{padding:6px 12px 12px}
+ .pickBottom{padding:10px 14px}
+ .photoOrder{padding-top:4px}
+ nav.selectionTools{padding:6px 12px 8px}
+}
 </style>
 <body>
 <div id="app"><header></header><main id="main"></main><nav aria-label="主导航"></nav><section id="layer"></section><aside id="notice" role="status"></aside>
@@ -785,7 +799,7 @@ function reviewPhotos(group){
 }
 function reviewList(){
  if(review==='large')return items.filter(it=>!it.trash).sort((a,b)=>b.size-a.size).slice(0,50);
- return groups.flatMap(reviewPhotos);
+ const result=[];for(const group of groups)for(const item of reviewPhotos(group))result.push(item);return result;
 }
 function reviewHeader(){
  $('header').innerHTML='<div class="line">'+iconBtn('backSpace','ArrowLeft','返回存储空间')+'<h2 class="grow">'+(review==='large'?'大文件':'相似图片')+'</h2>'+button('clearMarks',marked.size?'取消选择':'','plain')+'</div>';
@@ -994,13 +1008,13 @@ function toggleKnown(){
  if(p.hide&&[...p.selected.keys()].some(k=>p.known.has(k)))tip('已勾选的文件仍保留在「查看已选」中');
 }
 function showPickPanel(title,html){
- const area=$('.picker');area.inert=true;
+ covered($('.picker'),true);
  layer.insertAdjacentHTML('beforeend','<div class="pickShade"><div class="sheet" role="dialog" aria-label="'+esc(title)+'"><div class="line"><h2 class="grow">'+esc(title)+'</h2>'+iconBtn('pickerPanelClose','X','关闭')+'</div>'+html+'</div></div>');
  $('.pickShade').addEventListener('click',e=>{if(e.target===e.currentTarget)closePickPanel()});
 }
 function closePickPanel(){
  if($('.pickShade'))$('.pickShade').remove();
- if($('.picker'))$('.picker').inert=false;
+ covered($('.picker'),false);
  if(picker)picker.days=null;
 }
 function dayLabel(it,p){
@@ -1517,8 +1531,8 @@ function pickerReady(seq,count,access,incomplete){
    }
    const old=loadSelection(p,p.selected);
    const albums=new Map(),existing=new Map();
-   p.entries=rows.map(([id,name,bucket,album,date,seconds,taken=0,bytes=-1])=>{
-    const it={id,name,bucket,album,date,seconds,taken,bytes,video:id[0]==='v'};
+   p.entries=rows.map(([id,name,bucket,album,date,seconds,taken=0,bytes=-1],sourceIndex)=>{
+    const it={id,name,bucket,album,date,seconds,taken,bytes,sourceIndex,video:id[0]==='v'};
     if(!albums.has(bucket))albums.set(bucket,{name:album,n:0});
     albums.get(bucket).n++;
     if(old.has(id)&&JSON.stringify(draftRow(old.get(id)))===JSON.stringify(draftRow(it)))existing.set(id,it);
@@ -1530,10 +1544,14 @@ function pickerReady(seq,count,access,incomplete){
     for(const id of old.keys())if(existing.has(id))p.selected.set(id,existing.get(id));
     showScannedMedia(p,albums,access,incomplete,old.size-p.selected.size);
    };
-   if(incomplete&&existing.size<old.size){
+   if((incomplete||access!==2)&&existing.size<old.size){
     p.selected=old;p.pendingScan=finishScan;
-    sheet('有些勾选暂时无法核对','<p>手机相册只读取了一部分。之前勾选的 '+old.size+' 项中，有 '+(old.size-existing.size)+' 项还未核对成功。重新读取或退出会保留原草稿。</p>'+
-     button('retryPicker','重新读取','primary')+button('usePartial','取消未核对的勾选，继续选择','mutebtn'));
+    const limited=access!==2;
+    const reason=limited?'当前只能访问部分照片或视频。':'手机相册只读取了一部分。';
+    const saved=Phone.rememberPick&&!p.saveError?'重新读取或退出会保留原草稿。':'重新读取可保留本次勾选。';
+    sheet('有些勾选暂时无法核对','<p>'+reason+'之前勾选的 '+old.size+' 项中，有 '+(old.size-existing.size)+' 项已变化或暂时不可见。'+saved+'</p>'+
+     (limited?button('allowPicker','更改相册访问范围','primary'):'')+button('retryPicker','重新读取',limited?'plain':'primary')+
+     button('usePartial','取消未核对的勾选，继续选择','mutebtn'));
     return;
    }
    finishScan();
@@ -1553,6 +1571,7 @@ function showScannedMedia(p,albums,access,incomplete,lost){
  p.lastHidden=p.hide&&p.checking?(p.lastHidden||p.known):null;
  p.hide=!!p.lastHidden;p.known=new Set();
  p.canSave=true;pickerFrame();
+ if(lost)saveSelection(p);
  if(p.classForm)pickClassify();else draftPrompt(p,lost);
  if(Phone.detectImported)Phone.detectImported(p.seq);
  if(lost)tip('已取消勾选已变化或无法访问的文件');
@@ -1599,7 +1618,7 @@ function filterDevice(top){
   monthIndex(p,p.matches);
   if(inMonths(p)){mountMonths(p,top);pickFooter();return;}
   p.matches=p.periods.get(p.month)||[];
-  if(p.clock==='taken')p.matches.sort((a,b)=>mediaStamp(b,p.clock)-mediaStamp(a,p.clock));
+  if(p.clock==='taken')p.matches.sort((a,b)=>mediaStamp(b,p.clock)-mediaStamp(a,p.clock)||a.sourceIndex-b.sourceIndex);
   $('[data-go="olderMonth"]').disabled=!p.monthKeys.some(k=>k<p.month);
   $('[data-go="newerMonth"]').disabled=!p.monthKeys.some(k=>k>p.month);
  }
@@ -1657,7 +1676,11 @@ function drawRows(){
  const it=p.matches[row*p.cols];
  syncRail(p,scroll,it);
  if($('#latest'))$('#latest').hidden=!(scroll.scrollTop>40||inMonth(p)||p.mode!=='全部'||p.album||p.word);
- if(inMonth(p)){
+ if(p.review){
+  // Selections can span years. The first visible file's added month is not
+  // the date of the selected set, which follows the selection ordinals.
+  $('#pickDate').textContent='按勾选顺序';
+ }else if(inMonth(p)){
   $('#pickDate').textContent=p.month===0?'日期未知':p.clock==='taken'?'按拍摄时间':'按添加时间';
  }else $('#pickDate').textContent=it?monthName(devicePeriod(it,'added')):'';
  $('#pickCount').textContent=p.matches.length+' 项';
@@ -1757,6 +1780,23 @@ function quickChoice(name,all){
  return button('fileInto:'+a.i,'<span class="thumb">'+pic(find(a.cover))+'</span><span class="ellipsis">'+esc(label)+'</span>'+
    (included?ico('Check'):a.pinned?ico('Pin'):''),all?'item quickChoice':'quickChoice',name);
 }
+let photoRequest=0;
+function viewerPhoto(it){
+ const legacy=/\.(jpe?g|jpe|jfif)$/i.test(it.name)&&!CSS.supports('image-orientation','from-image');
+ const request=legacy?String(++photoRequest):'';
+ return '<img class="normal" alt="'+esc(it.name)+'" data-request="'+request+'" src="/photo/'+it.id+(request?'?orientation='+request:'')+'" onload="photoReady(this)" onerror="this.alt=\'当前设备无法预览此格式\'">';
+}
+function photoReady(img){
+ if(!img.isConnected||!img.dataset.orientation)return;
+ const z=imageZoom(img);
+ fitImage(z,z.scale,z.x,z.y);
+}
+function photoOrientation(request,orientation){
+ const img=$('.view > img.normal');
+ if(!img||img.dataset.request!==String(request)||orientation<2||orientation>8)return;
+ img.dataset.orientation=String(orientation);
+ photoReady(img);
+}
 function drawQuick(){
  const s=quick;if(!s)return;
  clearTimeout(singleTap);s.more=false;exitImmersive();
@@ -1770,7 +1810,7 @@ function drawQuick(){
  const it=find(s.ids[s.at]);
  if(!it||it.trash){exitQuick();tip('内容已变化，请重新选择');return}
  viewId=it.id;
- let media=it.type==='图片'?'<img class="normal" alt="无法显示此图片" src="/photo/'+it.id+'">':
+ let media=it.type==='图片'?viewerPhoto(it):
   it.type==='视频'||it.type==='音频'?'<div class="playback">'+(it.type==='视频'?pic(it):'')+button('play',ico('Play')+'播放'+it.type,'play')+'</div>':
   '<div class="empty">'+ico('File')+'<span>其他文件</span></div>';
  const visible=s.names.slice(0,6);
@@ -1806,7 +1846,7 @@ function applyQuick(name,undo=false){
  const it=find(item.id);
  if(!it||it.trash)return exitQuick();
  if(!undo&&it.albums.includes(item.name))return tip('已在该收藏夹中');
- s.pending={...item,undo};busy=true;
+ s.pending=Object.assign({},item,{undo});busy=true;
  Phone.update(undo?'undoFile':'fileOne',item.name,JSON.stringify([item.id]));
 }
 function filed(){
@@ -1897,7 +1937,7 @@ function beginPhotoDrag(e){
  const cell=grip.parentElement,from=Number(cell.dataset.idx),ghost=cell.cloneNode(true);
  const r=cell.getBoundingClientRect();
  ghost.className='thumb orderGhost';ghost.style.width=r.width+'px';ghost.style.height=r.height+'px';
- ghost.inert=true;layer.appendChild(ghost);
+ covered(ghost,true);layer.appendChild(ghost);
  photoDrag={id:e.pointerId,from,to:from,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,ghost,box};
  layoutDraft.anchor=-1;photoTick();
 }
@@ -1948,7 +1988,7 @@ function tile(it){
  let badge=it.type==='视频'?'<span class="duration">'+ico('Play')+(it.duration||'视频')+'</span>':!['图片'].includes(it.type)?'<span class="kind">'+esc(it.name.slice(0,8))+'</span>':'';
  return button('open:'+it.id,pic(it)+(it.liked?'<span class="fav">'+ico('Heart')+'</span>':'')+badge+(choosing?'<span class="check">'+(check?ico('Check'):'')+'</span>':''),'thumb'+(check?' picked':''),it.name+(check?'，已选':''));
 }
-// Keep newly filed photos in the current viewer's sequence, never in the unfiled grid.
+// Keep edited photos in this viewing sequence only. Folder and trash boundaries still apply.
 const filedInView=new Set();
 const viewerList=()=>shown(filter,selectedTags,true);
 function shown(type=filter,labels=selectedTags,viewing=false){
@@ -1957,8 +1997,9 @@ function shown(type=filter,labels=selectedTags,viewing=false){
  const scope=album<0?null:search?albums[album].all:albums[album].direct;
  const list=album>=0&&!search&&albums[album].ordered?albums[album].ids.map(find):items;
  return list.filter(it=>it.trash===trash&&(!scope||scope.has(it.id))&&
-  (type==='全部'||type===it.type||type==='喜欢'&&it.liked||type==='未分类'&&(!it.albums.length||viewing&&filedInView.has(it.id)))&&
-  tags.every(t=>it.tags.includes(t))&&parts.every(word=>it.searchable.includes(word)));
+  (viewing&&filedInView.has(it.id)||
+   (type==='全部'||type===it.type||type==='喜欢'&&it.liked||type==='未分类'&&!it.albums.length)&&
+   tags.every(t=>it.tags.includes(t))&&parts.every(word=>it.searchable.includes(word))));
 }
 function albumCard(a){
  return button('album:'+a.i,'<span class="thumb">'+pic(find(a.cover),false,1.27)+(a.pinned?'<span class="pinFlag">'+ico('Pin')+'</span>':'')+(a.children?'<span class="folderTag">'+ico('FolderClosed')+a.children+'</span>':'')+'</span><b>'+esc(leaf(a.name))+'</b><small>'+a.all.size+' 项</small>','album',a.name);
@@ -1973,7 +2014,7 @@ function branches(){
  return html;
 }
 function tagBar(){
- const ranked=tagList.map((a,i)=>({...a,i})).sort((a,b)=>Number(selectedTags.has(b.name))-Number(selectedTags.has(a.name)));
+ const ranked=tagList.map((a,i)=>Object.assign({},a,{i})).sort((a,b)=>Number(selectedTags.has(b.name))-Number(selectedTags.has(a.name)));
  const chips=ranked.slice(0,Math.max(9,selectedTags.size)).map(a=>button('tag:'+a.i,'#'+esc(a.name)+' <small>'+a.n+'</small>','pill'+(selectedTags.has(a.name)?' active':''))).join('');
  const extra=button('tagPicker','筛选','pill'+(filter!=='全部'?' active':''));
  return '<div class="filterlist">'+extra+chips+'</div>';
@@ -2074,12 +2115,37 @@ function refresh(top=false){header();grid();nav();if(top)main.scrollTop=0}
 function reset(){q='';filter='全部';search=false;selectedTags.clear();choosing=false;sel.clear();viewId=null;dismiss()}
 function route(t,id=-1){review='';marked.clear();reset();trash=false;tab=t;album=id;refresh(true)}
 function dismiss(keepViewer=false){
+ zoom=null;gesture=null;
  endInspection();
  if(!keepViewer)filedInView.clear();
- filterDraft=null;removal=null;endPhotoDrag(false);layoutDraft=null;quick=null;exitImmersive();finishDrag(true);folderDraft=null;pickerLeave();if(comparing){comparing=false;Phone.stopCompare()}if(moving){moving=false;Phone.stopMove()}if(transferring){transferring=false;Phone.stop();reload();refresh()} layer.innerHTML='';$('#app').querySelectorAll('header,main,nav').forEach(n=>n.inert=false)}
+ filterDraft=null;removal=null;endPhotoDrag(false);layoutDraft=null;quick=null;exitImmersive();finishDrag(true);folderDraft=null;pickerLeave();if(comparing){comparing=false;Phone.stopCompare()}if(moving){moving=false;Phone.stopMove()}if(transferring){transferring=false;Phone.stop();reload();refresh()} layer.innerHTML='';$('#app').querySelectorAll('header,main,nav').forEach(n=>covered(n,false))}
+// Android WebViews predating inert still expose covered controls to accessibility.
+const nativeInert='inert' in HTMLElement.prototype;
+function covered(node,on){
+ if(!node)return;
+ if(nativeInert){node.inert=on;return}
+ if(on){
+  if(node.contains(document.activeElement))document.activeElement.blur();
+  node.setAttribute('aria-hidden','true');node.setAttribute('data-covered','');
+ }else{
+  node.removeAttribute('data-covered');node.removeAttribute('aria-hidden');
+ }
+}
+if(!nativeInert){
+ document.addEventListener('click',e=>{
+  if(e.target.closest&&e.target.closest('[data-covered]')){e.preventDefault();e.stopImmediatePropagation()}
+ },true);
+ document.addEventListener('focusin',e=>{
+  if(!e.target.closest||!e.target.closest('[data-covered]'))return;
+  const dialog=Array.from(layer.querySelectorAll('[role="dialog"],[role="alertdialog"]')).reverse().find(node=>!node.closest('[data-covered]'));
+  const control=dialog&&dialog.querySelector('button:not(:disabled),input,select,textarea');
+  if(control)control.focus();else e.target.blur();
+ });
+}
 function popup(html){
+ zoom=null;gesture=null;
  clearTimeout(toastTimer);notice.textContent='';layer.innerHTML=html;
- $('#app').querySelectorAll('header,main,nav').forEach(n=>n.inert=true);
+ $('#app').querySelectorAll('header,main,nav').forEach(n=>covered(n,true));
 }
 function sheet(title,content,host=null){
  const html='<div class="sheet" role="dialog" aria-label="'+esc(title)+'"><div class="line"><h2 class="grow">'+esc(title)+'</h2>'+iconBtn('close','X','关闭')+'</div>'+content+'</div>';
@@ -2090,7 +2156,7 @@ function filingSheet(title,content){
  if(!panel)return sheet(title,content);
  // Leave the full-size image mounted so its zoom and pan survive the save.
  clearTimeout(toastTimer);notice.textContent='';
- clearTimeout(singleTap);gesture=null;panel.inert=true;
+ clearTimeout(singleTap);gesture=null;covered(panel,true);
  let shade=$('#fileShade');
  if(!shade){
   shade=document.createElement('div');shade.id='fileShade';layer.appendChild(shade);
@@ -2098,7 +2164,7 @@ function filingSheet(title,content){
  sheet(title,content,shade);
 }
 function closeFiling(){
- $('#fileShade').remove();$('.viewer').inert=false;
+ $('#fileShade').remove();covered($('.viewer'),false);
 }
 function row(act,ic,title){return button(act,'<span class="square">'+ico(ic)+'</span>'+title,'item')}
 function assign(){
@@ -2167,7 +2233,7 @@ function chooseRemoval(){
   button('confirmTrash',ico('Trash2')+'移到'+bin,'primary danger')+button('cancelRemoval','取消','mutebtn')+'</section></div>';
  removal={ids,single,path,sent:false};
  if(single){
-  const panel=$('.viewer');panel.inert=true;layer.insertAdjacentHTML('beforeend',html);
+  const panel=$('.viewer');covered(panel,true);layer.insertAdjacentHTML('beforeend',html);
  }else popup(html);
  const shade=$('#removeShade');
  shade.addEventListener('click',e=>{if(e.target===shade&&!busy)cancelRemoval()});
@@ -2176,7 +2242,7 @@ function cancelRemoval(){
  if(!removal||removal.sent)return;
  removal=null;
  if($('.viewer')){
-  $('#removeShade').remove();$('.viewer').inert=false;
+  $('#removeShade').remove();covered($('.viewer'),false);
  }else dismiss();
 }
 function sendRemoval(onlyHere){
@@ -2236,14 +2302,25 @@ function mediaActions(){
  return '<div class="line viewActions">'+arrows+options+viewTool('save','Download','另存','另存原件')+
   viewTool('deleteItem','Trash2','删除','删除','deleteTool')+iconBtn('next','ChevronRight','下一项')+'</div>';
 }
+function returnToViewer(id,path){
+ if(busy||incomingId||privateView||picker||moving||transferring)return;
+ const it=find(id);if(!it)return;
+ if(it.trash)action('trash');
+ else if(path&&folderIds.has(path)&&it.albums.includes(path))route('albums',folderIds.get(path));
+ else route('home');
+ view(id);
+}
 function view(id){
  const it=find(id);if(!it)return;clearTimeout(singleTap);if(it.type!=='图片')exitImmersive();viewId=id;const list=viewerList();
  let media;
- if(it.type==='图片')media='<img class="normal" alt="当前设备无法预览此格式" src="/photo/'+id+'">';
+ if(it.type==='图片')media=viewerPhoto(it);
  else if(it.type==='视频'||it.type==='音频')media='<div class="playback">'+(it.type==='视频'?pic(it):'')+button('play',ico('Play')+'播放'+it.type,'play')+'</div>';
  else media='<div class="empty">'+ico('File')+'<span>另存后可用其他应用打开</span>'+button('save','另存原件','plain')+'</div>';
  popup('<div class="viewer" role="dialog" aria-label="查看内容"><div class="line">'+iconBtn('close','ArrowLeft','返回')+'<span>'+(list.indexOf(it)+1)+' / '+list.length+'</span><button id="love" class="ico '+(it.liked?'liked':'')+'" data-go="like" aria-label="'+(it.liked?'取消喜欢':'喜欢')+'">'+ico('Heart')+'</button></div><div class="view">'+media+'</div><div class="details"><div class="ellipsis">'+esc(it.name)+'</div><small>'+it.type+' · '+['今天','昨天','更早'][it.day]+'</small></div>'+(trash?'<div class="line">'+iconBtn('prev','ChevronLeft','上一项')+button('recover','恢复','plain')+iconBtn('save','Download','另存原件')+iconBtn('next','ChevronRight','下一项')+'</div>':mediaActions())+'</div>');
  if(immersive)setImmersive(true);
+ updateViewerDetails(it);
+}
+function updateViewerDetails(it){
  if(review){
   $('#love').style.visibility='hidden';$('#love').disabled=true;
   $('.viewer .details').innerHTML='<div class="ellipsis">'+esc(it.name)+'</div><small>'+prettySize(it.size)+' · '+new Date(it.time).toLocaleDateString()+'</small>';
@@ -2382,7 +2459,7 @@ function action(a){if(busy||removal&&!['cancelRemoval','confirmTrash','justUnfil
   reviewBatch=Array.from(marked);change('trash','',reviewBatch);break;
  }
  case 'backupYes':dismiss();Phone.save(-1);break;
- case 'exportPrivate':dismiss();Phone.save(viewId);view(viewId);break;
+ case 'exportPrivate':closeFiling();Phone.save(viewId);break;
  case 'home':case 'albums': destination=-1;route(code);break;
  case 'album': route('albums',n);break;
  case 'back':folderUp();break;
@@ -2416,7 +2493,7 @@ function action(a){if(busy||removal&&!['cancelRemoval','confirmTrash','justUnfil
  case 'prev':case 'next':step(code==='next'?1:-1);break;
  default:moreAction(code);break;
  case 'addexisting':destination=album;route('home');choosing=true;refresh(true);break;
- 
+
  }
 }
 document.addEventListener('input',e=>{if(e.target.id==='keyword'){q=e.target.value;grid();main.scrollTop=0}});
@@ -2505,12 +2582,21 @@ function imageZoom(img){
  return zoom;
 }
 function fitImage(z,s,x,y){
- const img=z.img,w=img.clientWidth,h=img.clientHeight;
- if(!w||!h||!img.naturalWidth)return;
- const fit=Math.min(w/img.naturalWidth,h/img.naturalHeight),scale=Math.max(1,Math.min(5,s));
- const mx=Math.max(0,(fit*img.naturalWidth*scale-w)/2),my=Math.max(0,(fit*img.naturalHeight*scale-h)/2);
+ const img=z.img,area=img.parentElement;
+ if(!area||!img.naturalWidth)return;
+ const w=area.clientWidth,h=area.clientHeight,ex=Number(img.dataset.orientation)||1,swap=ex>=5;
+ if(!w||!h)return;
+ if(swap){
+  img.style.width=h+'px';img.style.height=w+'px';
+  img.style.left=(w-h)/2+'px';img.style.top=(h-w)/2+'px';
+ }
+ const iw=swap?img.naturalHeight:img.naturalWidth,ih=swap?img.naturalWidth:img.naturalHeight;
+ const fit=Math.min(w/iw,h/ih),scale=Math.max(1,Math.min(5,s));
+ const mx=Math.max(0,(fit*iw*scale-w)/2),my=Math.max(0,(fit*ih*scale-h)/2);
  z.x=Math.max(-mx,Math.min(mx,x));z.y=Math.max(-my,Math.min(my,y));z.scale=scale;
- img.style.transform='translate('+z.x+'px,'+z.y+'px) scale('+scale+')';
+ const angle=[0,0,0,180,180,270,90,90,270][ex],mirror=ex===2||ex===4||ex===5||ex===7;
+ img.style.transform='translate('+z.x+'px,'+z.y+'px) scale('+scale+')'+
+  (angle?' rotate('+angle+'deg)':'')+(mirror?' scaleX(-1)':'');
 }
 function touchCenter(e){
  const a=e.touches[0],b=e.touches[1]||a;
@@ -2524,7 +2610,7 @@ layer.addEventListener('touchstart',e=>{
  const area=e.target.closest('.view');if(!area||e.target.closest('button')){gesture=null;return}
  touchUntil=Date.now()+700;clearTimeout(singleTap);
  const z=imageZoom(area.querySelector(':scope > img.normal')),pos=touchCenter(e);
- gesture={...pos,z,scale:z?z.scale:1,tx:z?z.x:0,ty:z?z.y:0,multi:e.touches.length>1,moved:false};
+ gesture=Object.assign({},pos,{z,scale:z?z.scale:1,tx:z?z.x:0,ty:z?z.y:0,multi:e.touches.length>1,moved:false});
  if(z&&gesture.multi)z.tap=0;
 },{passive:true});
 layer.addEventListener('touchmove',e=>{
@@ -2563,11 +2649,27 @@ layer.addEventListener('dblclick',e=>{
  clearTimeout(singleTap);toggleZoom(imageZoom(e.target),e.clientX,e.clientY);
 });
 let stay=null;
+function readLibrary(){
+ const db=JSON.parse(Phone.snapshot());
+ while(db.more){
+  const page=JSON.parse(Phone.nextSnapshot());
+  for(const key of ['folders','pinned','orders','covers','items']){
+   if(!page[key])continue;
+   if(!db[key])db[key]=[];
+   for(const item of page[key])db[key].push(item);
+  }
+  db.more=page.more;
+ }
+ return db;
+}
 function reload(){
- const db=JSON.parse(Phone.snapshot()),prior=folderPath(),coverMap=new Map(db.covers||[]);
+ const db=readLibrary(),prior=folderPath(),coverMap=new Map(db.covers||[]);
  const today=new Date();today.setHours(0,0,0,0);
  const yesterday=new Date(today);yesterday.setDate(yesterday.getDate()-1);
- items=db.items.reverse().sort((a,b)=>b.time-a.time);
+ // A batch can create many records within one millisecond. Chrome 69
+ // does not preserve tied rows on sort. Use the same newest-first order
+ // on every engine, before applying any custom album ordering.
+ items=db.items.reverse().sort((a,b)=>b.time-a.time||b.id-a.id);
  itemById=new Map(items.map(it=>[it.id,it]));
  const pins=new Set(db.pinned||[]),orders=new Map(db.orders||[]);
  const folders=new Map(db.folders.map(name=>[name,{name,pinned:pins.has(name),parent:parentOf(name),ids:[],all:new Set(),direct:new Set(),children:0,cover:coverMap.get(name),fixed:coverMap.has(name)}]));
@@ -2612,6 +2714,7 @@ function waiting(on,msg){
  }
  busy=on;$('#busy').hidden=!on;$('#busy').textContent=msg||(restoring?'正在核对并恢复原件…':'正在保存，请稍候…')
 }
+function originalSaved(msg){waiting(false);tip(msg)}
 function complete(msg,failed=false){
  if(restoring){
   const {ids,single}=restoring;restoring=null;
@@ -2660,6 +2763,22 @@ function complete(msg,failed=false){
   tab='albums';album=folderIds.has(parent)?folderIds.get(parent):-1;
  }
  if(removal&&removal.sent)return removalFinished(msg);
+ if(stay!==null&&stay===viewId&&$('.viewer')){
+  waiting(false);stay=null;
+  if($('#fileShade'))closeFiling();
+  reload();
+  if(!failed)filedInView.add(viewId);
+  const it=find(viewId),list=viewerList(),index=list.indexOf(it);
+  if(!it||index<0)finish();
+  else{
+   refresh();
+   $('.viewer .line > span').textContent=(index+1)+' / '+list.length;
+   $('#love').classList.toggle('liked',it.liked);
+   $('#love').setAttribute('aria-label',it.liked?'取消喜欢':'喜欢');
+   updateViewerDetails(it);
+  }
+  tip(msg);return;
+ }
  if(quick&&quick.pending){
   waiting(false);quick.pending=null;
   if(!$('#quickNew'))drawQuick();
@@ -2717,8 +2836,9 @@ function editChip(i){
 }
 function editSuggestions(){
  const selected=tagParts($('#tagField').value);
- const existing=labelMode==='remove'?new Set([...sel].flatMap(id=>find(id).tags)):null;
- $('#suggestions').innerHTML=tagList.map((t,i)=>({...t,i})).filter(t=>!existing||existing.has(t.name)).sort((a,b)=>Number(selected.includes(b.name))-Number(selected.includes(a.name))).slice(0,12).map(t=>button('chooseTag:'+t.i,'#'+esc(t.name),'pill'+(selected.includes(t.name)?' active':''))).join('');
+ const existing=labelMode==='remove'?new Set():null;
+ if(existing)for(const id of sel)for(const label of find(id).tags)existing.add(label);
+ $('#suggestions').innerHTML=tagList.map((t,i)=>Object.assign({},t,{i})).filter(t=>!existing||existing.has(t.name)).sort((a,b)=>Number(selected.includes(b.name))-Number(selected.includes(a.name))).slice(0,12).map(t=>button('chooseTag:'+t.i,'#'+esc(t.name),'pill'+(selected.includes(t.name)?' active':''))).join('');
 }
 function editDetails(mode){
  const single=mode==='set',it=single?find(viewId):null;
@@ -2727,7 +2847,7 @@ function editDetails(mode){
  const isCover=canCover&&albums[album].fixed&&albums[album].cover===it.id;
  const cover=canCover?'<label class="share"><input type="checkbox" id="editCover" '+(isCover?'checked':'')+'>设为「'+esc(leaf(folderPath()))+'」封面</label>':'';
  const folderInfo=single?'<p class="metaName">'+esc(it.name)+' · '+prettySize(it.size)+'</p><p class="hint">'+(it.albums.length?'所在收藏夹　'+it.albums.map(esc).join('、'):'尚未加入收藏夹')+'</p>':'';
- sheet(single?'标签与备注':'批量编辑 '+sel.size+' 项',folderInfo+(single?'':modes)+
+ (single?filingSheet:sheet)(single?'标签与备注':'批量编辑 '+sel.size+' 项',folderInfo+(single?'':modes)+
   '<form id="annotate"><label class="extraTitle" for="tagField">标签</label><div class="bar">'+ico('Tag')+'<input id="tagField" placeholder="输入标签，用空格或逗号分开" autocomplete="off"></div><div id="suggestions" class="labelrow"></div>'+
   (single?'<label class="extraTitle" for="noteField">备注</label><textarea class="noteBox" id="noteField" rows="4" maxlength="16000" placeholder="记下出处、灵感或想法"></textarea>':'')+
   cover+'<button class="primary" id="saveLabels">保存</button></form>');
@@ -2813,8 +2933,8 @@ function moreAction(code){
  case 'drop':if(albums[album].children)return tip('请先移出子收藏夹，再删除此收藏夹');sheet('删除收藏夹？','<p>只移除收藏夹，所有原件仍在图库中。</p>'+button('dropYes','删除收藏夹','primary danger'));break;
  case 'dropYes':folderAfter=parentOf(folderPath());change('drop',albums[album].name,[]);break;
 
- case 'save':if(privateView)sheet('另存原件？','<p>另存后的副本不受拾光保护。</p>'+button('exportPrivate','选择保存位置','primary'));else Phone.save(viewId);break;
- case 'play':Phone.play(viewId);break;
+ case 'save':if(privateView)filingSheet('另存原件？','<p>另存后的副本不受拾光保护。</p>'+button('exportPrivate','选择保存位置','primary'));else Phone.save(viewId);break;
+  case 'play':if(Phone.playFrom)Phone.playFrom(viewId,folderPath());else Phone.play(viewId);break;
  }
 }
 let incomingId=0,latestShare=0,shareTimer;

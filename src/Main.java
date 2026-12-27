@@ -44,7 +44,13 @@ public class Main extends Activity {
  private LinearLayout curtain;
  private volatile boolean guarded;
  private boolean loaded,wasAway,askOnResume,allowBackup;
- private String pendingTicket;
+ private String exportRevision="";
+ private boolean recreatedPicker;
+ private Runnable pendingResult;
+ private static final int PLAYER_REQUEST=22;
+ private int playingId;
+ private String playingHash="",playingFolder="";
+ private boolean restoreViewer;
  private volatile int comparisonGeneration;
  private volatile boolean scanning;
  private boolean protectedView(){return privateView||prefs.getBoolean("locked",false);}
@@ -108,14 +114,14 @@ public class Main extends Activity {
  }
  private boolean requireCheck(){return prefs.getBoolean("outgoingCheck",false);}
  private boolean screenShield(){return prefs.getBoolean("shield",false);}
- private Uri pendingVerification;
  private boolean pageReady;
  private volatile int inspectionId;
  private boolean inspecting,showingReport;
- private void resumeVerification(){
-  if(pendingVerification==null||!resumed||!active||guarded||!pageReady||privateView)return;
-  Uri uri=pendingVerification;pendingVerification=null;
-  startInspection(uri,false);
+ // The result may arrive after process recreation, before the WebView is
+ // ready, or while the lock screen is covering the gallery.
+ private void deliverResult(){
+  if(pendingResult==null||!resumed||!active||guarded||!pageReady||!alive||isFinishing())return;
+  Runnable action=pendingResult;pendingResult=null;action.run();
  }
  private void stopInspection(){
   inspectionId++;
@@ -194,6 +200,7 @@ public class Main extends Activity {
  }
  private void selectBackup(boolean verify){
   if(!active||privateView||guarded)return;
+  recreatedPicker=false;
   try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE),verify?14:12);}
   catch(RuntimeException e){toast("无法打开系统文件选择器");}
  }
@@ -224,12 +231,8 @@ public class Main extends Activity {
     post("afterUnlock()");
     if(!incoming.isEmpty())post("offerShare("+shareId+","+incoming.size()+")");
    }
-   deliverTicket();refreshDevice();resumeVerification();
+   deliverResult();refreshDevice();
   },()->{});
- }
- private void deliverTicket(){
-  if(guarded||!active||pendingTicket==null)return;
-  post("scanned("+Vault.quote(pendingTicket)+")");pendingTicket=null;
  }
  private void challenge(String why,Runnable verified,Runnable cancelled){
   if(!active||guarded||check.running()){cancelled.run();return;}
@@ -242,9 +245,23 @@ public class Main extends Activity {
    wasAway=false;cancelled.run();
   });
  }
+ // Older WebViews on Android 8-10 can omit whole tiles, including the
+ // gallery header and video controls. Keep the video TextureView accelerated.
+ static boolean legacyWebView(){
+  if(Build.VERSION.SDK_INT>Build.VERSION_CODES.Q)return false;
+  try{
+   android.content.pm.PackageInfo provider=WebView.getCurrentWebViewPackage();
+   if(provider==null||provider.versionName==null)return false;
+   String version=provider.versionName;
+   int dot=version.indexOf('.');
+   int major=Integer.parseInt(dot<0?version:version.substring(0,dot));
+   return major>0&&major<=74;
+  }catch(RuntimeException unavailable){return false;}
+ }
  private void createViews(){
   FrameLayout root=new FrameLayout(this);
   web=new WebView(this);web.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
+  if(legacyWebView())web.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
   web.setSaveEnabled(false);
   root.addView(web,new FrameLayout.LayoutParams(-1,-1));
   curtain=new LinearLayout(this);curtain.setOrientation(LinearLayout.VERTICAL);curtain.setGravity(Gravity.CENTER);
@@ -263,13 +280,10 @@ public class Main extends Activity {
   colors(prefs.getBoolean("dark",false));
  }
  private Vault.Item allowedItem(int id){return vault.scopedItem(id,privateView);}
- private void verifyScope(int[] ids)throws IOException{
-  for(int id:ids)if(allowedItem(id)==null)throw new IOException("文件已改变，请重新选择");
- }
  private void selectExport(int id,boolean authorized){
   Vault.Item it=allowedItem(id);
   if(id>=0&&it==null){toast("请重新选择文件");return;}
-  exportId=id;allowBackup=authorized;
+  exportId=id;exportRevision=vault.revision();allowBackup=authorized;recreatedPicker=false;
   Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(id<0?"application/zip":Transfer.mime(it.name));
   i.putExtra(Intent.EXTRA_TITLE,id<0?(id==ORDINARY?"拾光-普通图库-":"拾光-完整-")+new java.text.SimpleDateFormat("yyyyMMdd-HHmm",Locale.ROOT).format(new Date())+".zip":it.name);
   try{startActivityForResult(i,11);}catch(RuntimeException e){exportId=Integer.MIN_VALUE;allowBackup=false;toast("无法打开系统文件选择器");}
@@ -319,6 +333,13 @@ public class Main extends Activity {
    post("spaceResult("+report.bytes+","+vault.pendingMove(false)+","+thumbs.getUsableSpace()+","+(clear?report.released:-1)+")");
   });
  }
+ private void prunePreviews(){
+  synchronized(thumbnails){PreviewCache.prune(thumbs,vault::references);}
+  SharedPreferences positions=getSharedPreferences("positions",MODE_PRIVATE);
+  SharedPreferences.Editor edit=positions.edit();
+  for(String key:positions.getAll().keySet())if(key.matches("[a-f0-9]{64}")&&!vault.references(key))edit.remove(key);
+  edit.apply();
+ }
  private File thumbs;
  private boolean alive=true;
  private final Handler ui=new Handler(Looper.getMainLooper());
@@ -327,6 +348,13 @@ public class Main extends Activity {
   if(saved!=null){
    folder=saved.getString("pickFolder","");
    documentTags=saved.getString("pickTags","");
+   exportId=saved.getInt("pendingExport",Integer.MIN_VALUE);
+   exportRevision=saved.getString("exportRevision","");
+   playingId=saved.getInt("playingId",0);
+   playingHash=saved.getString("playingHash","");
+   playingFolder=saved.getString("playingFolder","");
+   restoreViewer=playingId>0;
+   recreatedPicker=true;
   }
   try{
    String name=getPackageManager().getPackageInfo(getPackageName(),0).versionName;
@@ -337,10 +365,17 @@ public class Main extends Activity {
   try{
    vault=library(new File(getFilesDir(),"Shiguang"));
    thumbs=new File(getCacheDir(),"preview");thumbs.mkdirs();
+   if(!privateView)work.execute(this::prunePreviews);
   }catch(Exception e){
    TextView t=new TextView(this);t.setText("资料库暂时无法读取。请勿卸载或清除数据，检查存储空间后重新打开。");t.setPadding(54,124,54,0);setContentView(t);return;
   }
-  createViews();
+  try{createViews();}
+  catch(RuntimeException|LinkageError unavailable){
+   web=null;
+   TextView error=new TextView(this);
+   error.setText("无法打开系统网页组件。请在系统设置中启用或更新 Android System WebView（部分手机使用 Chrome），然后重新打开拾光。请勿卸载拾光或清除应用数据。");
+   error.setPadding(48,120,48,48);error.setTextSize(17);setContentView(error);return;
+  }
   WebSettings settings=web.getSettings();
   settings.setJavaScriptEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
   settings.setCacheMode(WebSettings.LOAD_NO_CACHE);settings.setDomStorageEnabled(false);
@@ -367,7 +402,21 @@ public class Main extends Activity {
        boolean small=url.startsWith(SITE+"thumb/");
        File img=small?thumbnail(it):null;
        if(img!=null)return new WebResourceResponse("image/jpeg",null,new FileInputStream(img));
-       if(it.type.equals("图片"))return new WebResourceResponse(Transfer.mime(it.name),null,new FileInputStream(vault.original(it)));
+       if(it.type.equals("图片")){
+        File original=vault.original(it);
+        String mime=Transfer.mime(it.name);
+        // Older WebViews ignore JPEG orientation. Read metadata on the resource
+        // loading thread and tie the reply to this exact open, never to a page index.
+        String request=u.getQueryParameter("orientation");
+        if(!small&&request!=null&&"image/jpeg".equals(mime)){
+         try{
+          int token=Integer.parseInt(request);
+          int orientation=new ExifInterface(original.getAbsolutePath()).getAttributeInt(ExifInterface.TAG_ORIENTATION,1);
+          if(orientation>=2&&orientation<=8)post("photoOrientation("+token+","+orientation+")");
+         }catch(Exception|OutOfMemoryError ignored){} // A bad metadata block must not hide the original.
+        }
+        return new WebResourceResponse(mime,null,new FileInputStream(original));
+       }
       }
      }
     }catch(Exception ignored){}
@@ -406,6 +455,7 @@ public class Main extends Activity {
  private File thumbnail(Vault.Item it){
   File out=new File(thumbs,it.hash+".jpg");if(out.isFile())return out;
   synchronized(thumbnails){
+   if(!vault.references(it.hash))return null;
    if(out.isFile())return out;
    Bitmap bmp=null;File tmp=new File(thumbs,"building.jpg");
    try{
@@ -438,12 +488,14 @@ public class Main extends Activity {
  private void done(String msg){post("complete("+Vault.quote(msg)+")");}
  private void toast(String msg){post("tip("+Vault.quote(msg)+")");}
  private void safely(Runnable r){ui.post(()->{if(!alive||guarded)return;try{r.run();}catch(Exception e){done("操作失败，请检查系统文件选择器");}});}
- private void runJob(Job job){
+ private void runJob(Job job){runJob(job,false);}
+ private void runJob(Job job,boolean savingOriginal){
   post("waiting(true)");
   work.execute(()->{
-   try{job.run();}catch(Exception e){
-    String message="操作未完成。"+(e instanceof IOException&&e.getMessage()!=null?e.getMessage():"请检查文件或剩余空间");
-    post("complete("+Vault.quote(message)+",true)");
+   try{job.run();}catch(Exception|OutOfMemoryError e){
+    String message=e instanceof OutOfMemoryError?"内存不足，请保留原件和备份，重新打开后核对图库":"操作未完成。"+(e instanceof IOException&&e.getMessage()!=null?e.getMessage():"请检查文件或剩余空间");
+    if(savingOriginal)post("originalSaved("+Vault.quote(message)+")");
+    else post("complete("+Vault.quote(message)+",true)");
    }
   });
  }
@@ -480,8 +532,9 @@ public class Main extends Activity {
    try{
     if(sender)task.send(address(),authorized);
     else task.receive(Migration.Ticket.parse(ticket));
-   }catch(Exception ex){
-    String reason=ex instanceof Migration.Failure?ex.getMessage():"连接已中断。请检查两台手机是否在同一 Wi-Fi，再重新扫码续传。";
+   }catch(Exception|OutOfMemoryError ex){
+    String reason=ex instanceof OutOfMemoryError||ex.getCause() instanceof OutOfMemoryError?
+     "当前设备内存不足，请保留两台手机的原件和备份":ex instanceof Migration.Failure?ex.getMessage():"连接已中断。请检查两台手机是否在同一 Wi-Fi，再重新扫码续传。";
     emitMove(current,"failed",reason,0,0,0);
    }finally{
     task.close();
@@ -558,7 +611,7 @@ public class Main extends Activity {
   }
   @JavascriptInterface public void ready(){ui.post(()->{
    if(!alive)return;
-   pageReady=true;resumeVerification();
+   pageReady=true;deliverResult();
    if(!guarded&&!incoming.isEmpty())post("offerShare("+shareId+","+incoming.size()+")");
   });}
   @JavascriptInterface public void accept(int id,String dest,boolean consent){
@@ -585,33 +638,41 @@ public class Main extends Activity {
   @JavascriptInterface public void stopMove(){safely(()->haltMove());}
   @JavascriptInterface public long moveSize(){return vault.pendingMove(false);}
   @JavascriptInterface public void cleanMove(){if(moving==null)runJob(()->done(vault.pendingMove(true)==0?"已清理未完成的迁移缓存":"部分缓存暂时无法删除"));}
-  @JavascriptInterface public String snapshot(){return vault.snapshot(true,true,privateView);}
+  private Vault.Snapshot pages;
+  @JavascriptInterface public String snapshot(){pages=vault.pages(privateView);return nextSnapshot();}
+  @JavascriptInterface public String nextSnapshot(){
+   if(pages==null)return "{\"items\":[],\"folders\":[]}";
+   String page=pages.nextPage();
+   if(!pages.more())pages=null;
+   return page;
+  }
   @JavascriptInterface public void annotate(String keys,String mode,String tags,String note,String folder,boolean cover){
    runJob(()->{
     JSONArray list=new JSONArray(keys);int[] ids=new int[list.length()];
     for(int i=0;i<ids.length;i++)ids[i]=list.getInt(i);
-    verifyScope(ids);vault.annotate(ids,mode,tags,note,folder,cover);done("set".equals(mode)?"收藏信息已保存":"已更新 "+ids.length+" 项");
+    vault.annotateScoped(ids,mode,tags,note,folder,cover,privateView);done("set".equals(mode)?"收藏信息已保存":"已更新 "+ids.length+" 项");
    });
   }
   @JavascriptInterface public void update(String op,String name,String json){
    runJob(()->{
     JSONArray array=new JSONArray(json);int[] ids=new int[array.length()];
     for(int i=0;i<ids.length;i++)ids[i]=array.getInt(i);
-    verifyScope(ids);
     if(privateView&&(op.equals("order")||op.equals("fileOne")||op.equals("undoFile")))throw new IOException("请在普通图库中整理");
     if(op.equals("purge")){
      List<Vault.Item> pending=new ArrayList<>();
      for(int id:ids){Vault.Item item=allowedItem(id);if(item!=null&&item.trash)pending.add(item);}
-     try{vault.update(op,name,ids);}
+     try{vault.updateScoped(op,name,ids,privateView);}
      finally{
       SharedPreferences.Editor positions=getSharedPreferences("positions",MODE_PRIVATE).edit();
-      for(Vault.Item item:pending)if(vault.item(item.id)==null){
-       new File(thumbs,item.hash+".jpg").delete();positions.remove(item.hash);
+      synchronized(thumbnails){
+       for(Vault.Item item:pending)if(!vault.references(item.hash)){
+        new File(thumbs,item.hash+".jpg").delete();positions.remove(item.hash);
+       }
       }
       positions.apply();
      }
     }else{
-     vault.update(op,name,ids);
+     vault.updateScoped(op,name,ids,privateView);
      if(op.equals("drop"))updateDraftFolder(name,null);
     }
     if(op.equals("fileOne")||op.equals("undoFile")){post("filed()");return;}
@@ -715,7 +776,19 @@ public class Main extends Activity {
     else selectExport(id,false);
    });
   }
-  @JavascriptInterface public void play(int id){safely(()->{Vault.Item it=allowedItem(id);if(it!=null&&(it.type.equals("视频")||it.type.equals("音频")))startActivity(new Intent(Main.this,Player.class).putExtra("audio",it.type.equals("音频")).putExtra("file",vault.original(it).getAbsolutePath()).putExtra("title",it.name).putExtra("hash",it.hash).putExtra("protected",protectedView()).putExtra("shield",screenShield()));});}
+  @JavascriptInterface public void play(int id){playFrom(id,"");}
+  @JavascriptInterface public void playFrom(int id,String parent){
+   safely(()->{
+    Vault.Item it=allowedItem(id);
+    if(it==null||!(it.type.equals("视频")||it.type.equals("音频"))||!active)return;
+    Intent player=new Intent(Main.this,Player.class).putExtra("audio",it.type.equals("音频"))
+     .putExtra("file",vault.original(it).getAbsolutePath()).putExtra("title",it.name)
+     .putExtra("hash",it.hash).putExtra("protected",protectedView()).putExtra("shield",screenShield());
+    startActivityForResult(player,PLAYER_REQUEST);
+    playingId=id;playingHash=it.hash;restoreViewer=false;
+    playingFolder=parent!=null&&it.albums.contains(parent)?parent:"";
+   });
+  }
   @JavascriptInterface public void start(String f,boolean read){
    safely(()->{
     if(!active||privateView)return;
@@ -765,11 +838,14 @@ public class Main extends Activity {
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   if(l!=null)new Thread(l::close).start();
  }
- private boolean importUri(Uri uri,String dest,String tags,DeviceLibrary.Entry picked)throws IOException{
+ private Vault.Staged stageUri(Uri uri,DeviceLibrary.Entry picked)throws IOException{
   if(uri==null||!"content".equals(uri.getScheme()))throw new IOException("请从文件选择器打开");
   String name=null;long size=-1;ContentResolver cr=getContentResolver();
   try(Cursor c=cr.query(uri,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){
-   if(c!=null&&c.moveToFirst()){if(!c.isNull(0))name=c.getString(0);if(!c.isNull(1))size=c.getLong(1);}
+   if(c!=null&&c.moveToFirst()){
+    name=DeviceLibrary.text(c,c.getColumnIndex(OpenableColumns.DISPLAY_NAME));
+    size=DeviceLibrary.number(c,c.getColumnIndex(OpenableColumns.SIZE),-1);
+   }
   }catch(Exception ignored){}
   if(picked!=null)size=picked.checkedSize(name,size);
   if(name==null||name.isEmpty())name=picked==null?"文件":picked.name;
@@ -779,25 +855,82 @@ public class Main extends Activity {
     if(type!=null)name=Vault.importName(name,MimeTypeMap.getSingleton().getExtensionFromMimeType(type));
    }catch(RuntimeException ignored){} // The provider may still supply the original stream.
   }
+  Vault.Staged file=null;
   try(InputStream in=cr.openInputStream(uri)){
    if(in==null)throw new IOException("无法读取文件");
-   return vault.receive(in,name,dest,size,tags).duplicate;
+   file=vault.stage(in,name,size);
+   return file;
+  }catch(IOException|RuntimeException e){
+   if(file!=null)file.close();
+   throw e;
   }
  }
  @Override protected void onSaveInstanceState(Bundle saved){
   saved.putString("pickFolder",folder);saved.putString("pickTags",documentTags);
+  if(playingId>0&&!privateView){
+   saved.putInt("playingId",playingId);saved.putString("playingHash",playingHash);
+   saved.putString("playingFolder",playingFolder);
+  }
+  // Restore the intended export, never the authorization to disclose it.
+  if(exportId!=Integer.MIN_VALUE){
+   saved.putInt("pendingExport",exportId);
+   saved.putString("exportRevision",exportRevision);
+  }
   super.onSaveInstanceState(saved);
  }
  @Override protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
   if(code==DeviceCheck.REQUEST){check.result(result==RESULT_OK);return;}
+  if(code==PLAYER_REQUEST){
+   int id=playingId;String hash=playingHash,parent=playingFolder;
+   playingId=0;playingHash="";playingFolder="";
+   if(restoreViewer&&web!=null&&!privateView){
+    restoreViewer=false;
+    pendingResult=()->{
+     Vault.Item current=allowedItem(id);
+     if(current!=null&&current.hash.equals(hash)&&incoming.isEmpty())
+      post("returnToViewer("+id+","+Vault.quote(parent)+")");
+    };
+    deliverResult();
+   }
+   return;
+  }
+  if(web==null||code<10||code>14&&code!=21)return;
+  if(code!=21&&(result!=RESULT_OK||data==null)){
+   if(code==10){folder="";documentTags="";}
+   if(code==11){
+    int id=exportId;String revision=exportRevision;
+    exportId=Integer.MIN_VALUE;allowBackup=false;exportRevision="";
+    if(recreatedPicker){
+     recreatedPicker=false;pendingResult=()->reopenExport(id,revision);deliverResult();
+    }
+   }
+   return;
+  }
+  pendingResult=()->handleResult(code,data);
+  deliverResult();
+ }
+ private void reopenExport(int id,String revision){
+  // Only restore an ordinary, still-current item after the page and any app lock are ready.
+  if(!privateView&&id>0&&incoming.isEmpty()&&revision.equals(vault.revision())&&allowedItem(id)!=null)
+   post("returnToViewer("+id+",'')");
+ }
+ private void handleResult(int code,Intent data){
   if(code==21){post("privateClosed()");return;}
   String target=folder,tags=documentTags;
   if(code==10){folder="";documentTags="";}
   final int id=exportId;final boolean verified=allowBackup;
-  if(code==11){exportId=Integer.MIN_VALUE;allowBackup=false;}
-  if(result!=RESULT_OK||data==null)return;
-  if(code==13){pendingTicket=data.getStringExtra("ticket");return;}
+  final String revision=exportRevision;
+  final boolean restarted=recreatedPicker;recreatedPicker=false;
+  if(code==11){
+   exportId=Integer.MIN_VALUE;allowBackup=false;exportRevision="";
+   if(restarted)reopenExport(id,revision);
+  }
+  if(code==13){
+   String ticket=data.getStringExtra("ticket");
+   if(ticket!=null)post("scanned("+Vault.quote(ticket)+")");
+   return;
+  }
   final Uri uri=data.getData();
   if(uri!=null&&!"content".equals(uri.getScheme())){toast("请选择本机文件");return;}
   if(code==10){
@@ -805,27 +938,33 @@ public class Main extends Activity {
    if(clip!=null){for(int i=0;i<clip.getItemCount();i++)uris.add(clip.getItemAt(i).getUri());}else if(uri!=null)uris.add(uri);
    importFiles(uris,target,tags,null);
   }else if(code==11&&uri!=null){
-   if(id==Integer.MIN_VALUE){toast("已中断，请重新导出");return;}
-   runJob(()->{
-    if(id<0){
-     Vault.Report report;
-     try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
-      if(out==null)throw new IOException("无法写入");
-      report=vault.exportBackup(out,verified,id==ORDINARY);
-     }
-     if(id==FULL)prefs.edit().putLong("fullAt",System.currentTimeMillis()).putString("fullArchive",report.archive)
-      .putString("fullRevision",report.revision).remove("matchedAt").apply();
-    }else vault.writeOriginal(allowedItem(id),()->getContentResolver().openOutputStream(uri,"wt"));
-    if(id<0)post("backupSaved("+(id==FULL)+")");else done("原文件已另存");
-   });
-  }else if(code==12&&uri!=null){
-   runJob(()->{try(InputStream in=getContentResolver().openInputStream(uri)){
-    if(in==null)throw new IOException("无法读取备份");
-    done("恢复完成，新增 "+vault.importZip(in)+" 项");
-   }});
-  }else if(code==14&&uri!=null&&!privateView){
-   pendingVerification=uri;resumeVerification();
-  }
+   if(id==Integer.MIN_VALUE||!revision.equals(vault.revision())){
+    toast("图库已变化或导出中断，请重新导出。请勿使用空文件");return;
+   }
+   if(restarted&&(requireCheck()||id==FULL&&vault.hasPrivate())){
+    challenge("验证后继续上次导出",()->writeExport(uri,id,true,revision),()->toast("未导出，请勿使用空文件"));
+   }else writeExport(uri,id,verified,revision);
+  }else if(code==12&&uri!=null&&!privateView){
+   if(restarted&&requireCheck())challenge("验证后继续合并备份",()->restoreDocument(uri),()->toast("已取消恢复"));
+   else restoreDocument(uri);
+  }else if(code==14&&uri!=null&&!privateView)startInspection(uri,false);
+ }
+ private void writeExport(Uri uri,int id,boolean verified,String revision){
+  runJob(()->{
+   Vault.CopyTarget destination=()->getContentResolver().openOutputStream(uri,"wt");
+   if(id<0){
+    Vault.Report report=vault.exportBackup(destination,verified,id==ORDINARY,revision);
+    if(id==FULL)prefs.edit().putLong("fullAt",System.currentTimeMillis()).putString("fullArchive",report.archive)
+     .putString("fullRevision",report.revision).remove("matchedAt").apply();
+   }else vault.exportOriginal(id,privateView,revision,destination);
+   if(id<0)post("backupSaved("+(id==FULL)+")");else post("originalSaved('原文件已另存')");
+  },id>=0);
+ }
+ private void restoreDocument(Uri uri){
+  runJob(()->{try(InputStream in=getContentResolver().openInputStream(uri)){
+   if(in==null)throw new IOException("无法读取备份");
+   done("恢复完成，新增 "+vault.importZip(in)+" 项");
+  }});
  }
  private void updateDraftFolder(String before,String after){
   if(before.equals(after))return;
@@ -863,13 +1002,31 @@ public class Main extends Activity {
   runJob(()->{
    int dup=0,fail=0,changed=0,idx=0;
    Set<String> failures=new HashSet<>();
+   List<Vault.Staged> group=new ArrayList<>();
+   List<String> groupKeys=new ArrayList<>();
+   long bytes=0,since=SystemClock.elapsedRealtime();
    for(Uri u:uris){
     post("waiting(true,'正在导入 "+(++idx)+" / "+uris.size()+"')");
     DeviceLibrary.Entry picked=choices==null?null:choices.get(u);
-    try{if(importUri(u,dest,tags,picked))dup++;}
-    catch(Exception e){
+    try{
+     Vault.Staged part=stageUri(u,picked);
+     group.add(part);bytes+=part.size;
+     if(picked!=null)groupKeys.add(picked.key);
+    }catch(Exception e){
      fail++;if(e instanceof DeviceLibrary.Changed)changed++;
      if(picked!=null)failures.add(picked.key);
+    }
+    // Bound the number and accumulated size of small files waiting for one
+    // index update. A large video triggers an immediate update.
+    if(!group.isEmpty()&&(idx==uris.size()||group.size()>=16||bytes>=16L*1024*1024||
+       SystemClock.elapsedRealtime()-since>=1500)){
+     try{
+      for(Vault.Result result:vault.commitImports(group,dest,tags,null))if(result.duplicate)dup++;
+     }catch(Exception e){fail+=group.size();failures.addAll(groupKeys);}
+     finally{
+      for(Vault.Staged part:group)part.close();
+      group.clear();groupKeys.clear();bytes=0;since=SystemClock.elapsedRealtime();
+     }
     }
    }
    if(choices!=null)finishDraft(failures);
@@ -881,7 +1038,7 @@ public class Main extends Activity {
  @Override protected void onResume(){
   super.onResume();boolean wasGuarded=guarded;resumed=true;check.resume();
   if(guarded&&askOnResume)unlock();
-  deliverTicket();resumeVerification();
+  deliverResult();
   if(!wasGuarded&&!guarded&&browsing&&!askingAccess)refreshDevice();
  }
  @Override protected void onPause(){resumed=false;check.pause();super.onPause();}
@@ -893,7 +1050,7 @@ public class Main extends Activity {
   active=false;endScan();stopTransfer();post(awaitingPrompt?"exitImmersive()":"lanEnded();exitImmersive()");
   if(web!=null)colors(prefs.getBoolean("dark",false));
   if(browsing){cancelQuery();post("pickerPaused()");}
-  if(!guarded&&protectedView()){
+  if(web!=null&&!guarded&&protectedView()){
    if(check.running()){wasAway=true;web.setVisibility(View.INVISIBLE);curtain.setVisibility(View.VISIBLE);}else lock();
   }
   if(moving!=null){haltMove();post("migrationAway()");}
@@ -901,7 +1058,7 @@ public class Main extends Activity {
  }
  @Override public void onBackPressed(){if(web==null||guarded)finish();else post("goBack()");}
  @Override protected void onDestroy(){
-  alive=false;inspectionId++;cancelQuery();check.close();endScan();stopTransfer();haltMove();work.shutdown();checks.shutdownNow();
+  alive=false;pendingResult=null;inspectionId++;cancelQuery();check.close();endScan();stopTransfer();haltMove();work.shutdown();checks.shutdownNow();
   if(web!=null){web.removeJavascriptInterface("Phone");web.destroy();web=null;}
   super.onDestroy();
  }

@@ -31,8 +31,9 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
  private String hash,title,file;
  private boolean active,prepared,ready,guarded,audioOnly,ended,dragging,focused,interrupted,failed;
  private boolean wanted=true,playing,looping,holding;
+ private boolean customLight,restoreEnded;
  private float rate=1f,effective=1f,loudness=1f,light=.5f;
- private int duration,width,height,startAt;
+ private int duration,width,height,startAt,taskPosition=-1;
  private long lastSave;
  private final Runnable ticker=new Runnable(){
   @Override public void run(){
@@ -51,8 +52,16 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
   audioOnly=input.getBooleanExtra("audio",false);
   if(hash==null||file==null||guarded&&saved!=null){finish();return;}
   startAt=getSharedPreferences("positions",MODE_PRIVATE).getInt(hash,0);
-  if(saved!=null){wanted=saved.getBoolean("wanted",true);rate=Playback.speed(saved.getFloat("rate",1f));looping=saved.getBoolean("loop");}
   try{light=Playback.clamp(Settings.System.getInt(getContentResolver(),Settings.System.SCREEN_BRIGHTNESS,128)/255f,.02f,1f);}catch(RuntimeException ignored){}
+  // Recreating this activity must not turn a muted clip back up to full
+  // volume. Do not change device settings or carry these over to a new clip.
+  if(saved!=null){
+   wanted=saved.getBoolean("wanted",true);rate=Playback.speed(saved.getFloat("rate",1f));looping=saved.getBoolean("loop");
+   loudness=Playback.clamp(saved.getFloat("loudness",1f),0,1);
+   if(saved.containsKey("light"))setLight(saved.getFloat("light",light));
+   taskPosition=saved.getInt("taskPosition",-1);
+   restoreEnded=saved.getBoolean("ended",false);
+  }
   audioManager=(AudioManager)getSystemService(AUDIO_SERVICE);
   setVolumeControlStream(AudioManager.STREAM_MUSIC);
   focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(media)
@@ -62,7 +71,11 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
    picture=new TextureView(this);picture.setOpaque(false);picture.setAlpha(0);
    picture.setSurfaceTextureListener(this);root.addView(picture,new FrameLayout.LayoutParams(-1,-1));
   }
-  controls=new WebView(this);
+  try{controls=new WebView(this);}catch(RuntimeException|LinkageError unavailable){
+   android.widget.Toast.makeText(this,"系统网页组件不可用，请启用或更新 Android System WebView",android.widget.Toast.LENGTH_LONG).show();
+   finish();return;
+  }
+  if(Main.legacyWebView())controls.setLayerType(View.LAYER_TYPE_SOFTWARE,null);
   controls.setBackgroundColor(Color.TRANSPARENT);controls.setOverScrollMode(View.OVER_SCROLL_NEVER);
   controls.setVerticalScrollBarEnabled(false);controls.setHorizontalScrollBarEnabled(false);
   WebSettings settings=controls.getSettings();
@@ -72,15 +85,17 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
   controls.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return true;}
    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
+    // Serve only our bundled main document. Blocking every request also
+    // blocks loadDataWithBaseURL on some system WebViews, leaving a black player.
+    if(r.isForMainFrame()&&PAGE.equals(r.getUrl().toString()))try{
+     return new WebResourceResponse("text/html","UTF-8",getAssets().open("player.html"));
+    }catch(IOException ignored){ui.post(Player.this::fail);}
     return new WebResourceResponse("text/plain","UTF-8",404,"Missing",Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
    }
   });
   root.addView(controls,new FrameLayout.LayoutParams(-1,-1));
   setContentView(root);immersive();
-  try(InputStream inputStream=getAssets().open("player.html");ByteArrayOutputStream bytes=new ByteArrayOutputStream()){
-   Vault.copy(inputStream,bytes,1024*1024);
-   controls.loadDataWithBaseURL(PAGE,bytes.toString("UTF-8"),"text/html","UTF-8",null);
-  }catch(IOException ex){fail();return;}
+  controls.loadUrl(PAGE);
   if(audioOnly)prepare();
  }
  private void immersive(){
@@ -109,8 +124,14 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
      if(!audioOnly){width=mp.getVideoWidth();height=mp.getVideoHeight();}
      mp.setLooping(looping);mp.setVolume(loudness,loudness);
      dimensions();
-     int target=Playback.resume(startAt,duration);
-     if(target>0){seek(target);if(ready)send("resuming("+target+")");}
+     boolean sameTask=taskPosition>=0&&duration>0;
+     int target=sameTask?Playback.target(taskPosition,duration):Playback.resume(startAt,duration);
+     if(sameTask&&restoreEnded){
+      wanted=false;seek(Math.max(0,duration-80));ended=true;
+     }else if(target>0||sameTask&&!wanted){
+      seek(target);
+      if(ready&&wanted&&target>0)send("resuming("+target+")");
+     }
      reconcile();state();
     }catch(RuntimeException ex){fail();}
    });
@@ -152,6 +173,11 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
  private void screen(boolean on){
   if(on)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+ }
+ private void setLight(double value){
+  light=Playback.clamp(value,.02f,1f);customLight=true;
+  WindowManager.LayoutParams lp=getWindow().getAttributes();
+  lp.screenBrightness=light;getWindow().setAttributes(lp);
  }
  private int position(){
   if(ended)return duration;
@@ -247,10 +273,7 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
    case "rate":rate=Playback.speed(value);holding=false;break;
    case "hold":holding=value>0&&playing;break;
    case "loop":looping=!looping;player.setLooping(looping);break;
-   case "light":{
-    WindowManager.LayoutParams lp=getWindow().getAttributes();
-    light=Playback.clamp(value,.02f,1f);lp.screenBrightness=light;getWindow().setAttributes(lp);return;
-   }
+   case "light":setLight(value);return;
    case "volume":loudness=Playback.clamp(value,0,1);player.setVolume(loudness,loudness);return;
    default:return;
   }
@@ -264,7 +287,7 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
     if(controls==null||isFinishing())return;
     ready=true;send("initialize("+Vault.quote(title==null?"":title)+","+audioOnly+","+light+","+loudness+")");
     dimensions();reconcile();state();
-    if(seeking.busy()&&startAt>0)send("resuming("+startAt+")");
+    if(seeking.busy()&&wanted&&position()>0)send("resuming("+position()+")");
    });
   }
   @JavascriptInterface public void action(String name,double value){
@@ -294,7 +317,11 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
  @Override protected void onStop(){super.onStop();if(guarded&&!isFinishing())finish();}
  @Override public void onBackPressed(){if(ready)send("back()");else finish();}
  @Override protected void onSaveInstanceState(Bundle saved){
-  save();saved.putBoolean("wanted",wanted);saved.putFloat("rate",rate);saved.putBoolean("loop",looping);super.onSaveInstanceState(saved);
+  save();saved.putBoolean("wanted",wanted);saved.putFloat("rate",rate);saved.putBoolean("loop",looping);
+  saved.putFloat("loudness",loudness);if(customLight)saved.putFloat("light",light);
+  saved.putInt("taskPosition",prepared&&!failed?position():taskPosition);
+  saved.putBoolean("ended",prepared?ended:restoreEnded);
+  super.onSaveInstanceState(saved);
  }
  @Override protected void onDestroy(){
   active=false;ready=false;ui.removeCallbacksAndMessages(null);releaseFocus();

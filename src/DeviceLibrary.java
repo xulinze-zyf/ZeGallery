@@ -29,21 +29,35 @@ final class DeviceLibrary {
   return images||videos||(Build.VERSION.SDK_INT>=34&&granted(c,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))?1:0;
  }
  private static Uri collection(boolean video){return video?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI;}
+ // A provider may omit optional columns or return a different order.
+ static final class Columns {
+  final int id,name,bucket,album,added,duration,taken,size;
+  Columns(Cursor c){
+   id=c.getColumnIndex("_id");name=c.getColumnIndex("_display_name");
+   bucket=c.getColumnIndex("bucket_id");album=c.getColumnIndex("bucket_display_name");
+   added=c.getColumnIndex("date_added");duration=c.getColumnIndex("duration");
+   taken=c.getColumnIndex("datetaken");size=c.getColumnIndex("_size");
+   if(id<0)throw new IllegalArgumentException("媒体库未提供文件编号");
+  }
+ }
+ static String text(Cursor c,int index){return index<0||c.isNull(index)?null:c.getString(index);}
+ static long number(Cursor c,int index,long missing){return index<0||c.isNull(index)?missing:c.getLong(index);}
  static final class Entry {
   final String key,name,album,bucket;
   final boolean video,hasName;
   final long id,time,seconds,takenMs,bytes;
-  Entry(boolean video,Cursor row,int takenIndex,int sizeIndex){
-   bytes=sizeIndex<0||row.isNull(sizeIndex)?-1:row.getLong(sizeIndex);
-   this.video=video;id=row.getLong(0);key=(video?"v":"p")+id;
-   String title=row.getString(1),folder=row.getString(3);
+  Entry(boolean video,Cursor row,Columns cols){
+   bytes=number(row,cols.size,-1);
+   this.video=video;id=number(row,cols.id,-1);key=(video?"v":"p")+id;
+   String title=text(row,cols.name),folder=text(row,cols.album),group=text(row,cols.bucket);
    hasName=title!=null&&!title.isEmpty();
    name=hasName?title:key;
    album=folder==null||folder.isEmpty()?"其他相册":folder;
-   bucket=row.isNull(2)?album:row.getString(2);
-   time=row.getLong(4);
-   takenMs=takenIndex<0||row.isNull(takenIndex)?0:row.getLong(takenIndex);
-   seconds=video&&!row.isNull(5)?Math.max(1,(row.getLong(5)+500)/1000):0;
+   bucket=group==null||group.isEmpty()?album:group;
+   time=number(row,cols.added,0);
+   takenMs=number(row,cols.taken,0);
+   long length=video?number(row,cols.duration,-1):-1;
+   seconds=length<=0?0:Math.max(1,length/1000+(length%1000>=500?1:0));
   }
   Uri uri(){return ContentUris.withAppendedId(collection(video),id);}
   // A MediaStore ID alone does not guarantee the selected metadata is still current.
@@ -85,10 +99,11 @@ final class DeviceLibrary {
   if(Build.VERSION.SDK_INT>=30)where+=" AND is_trashed=0";
   try(Cursor c=open(video,cols,where)){
    if(c==null){someFailed=true;return;}
-   int takenIndex=c.getColumnIndex("datetaken"),sizeIndex=c.getColumnIndex("_size");
+   Columns columns=new Columns(c);
    while(c.moveToNext()){
     cancel.throwIfCanceled();
-    Entry f=new Entry(video,c,takenIndex,sizeIndex);
+    Entry f=new Entry(video,c,columns);
+    if(f.id<0){someFailed=true;continue;}
     if(!allowed.containsKey(f.key)){allowed.put(f.key,f);files.add(f);}
    }
   }catch(OperationCanceledException e){throw e;}
@@ -107,6 +122,7 @@ final class DeviceLibrary {
   return buf.append(']').toString();
  }
  static final class Changed extends IOException {
+  private static final long serialVersionUID=1L;
   Changed(){super("所选文件的名称或大小已变化，请重新选择");}
  }
  Entry selected(String key){return ready?allowed.get(key):null;}
