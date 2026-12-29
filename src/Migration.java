@@ -124,6 +124,9 @@ final class Migration implements Closeable {
  }
  void send(InetAddress address)throws Exception{send(address,true);}
  void send(InetAddress address,boolean authorized)throws Exception{
+  send(address,authorized,true);
+ }
+ void send(InetAddress address,boolean authorized,boolean includeDates)throws Exception{
   if(address==null||(!address.isSiteLocalAddress()&&!address.isLoopbackAddress()))throw new Failure("请先连接家庭 Wi-Fi，再开启换机");
   Vault.Index index=db.live();
   if(!authorized)for(Vault.Item item:index.items.values())if(item.hidden)throw new Failure("请重新验证身份后发送");
@@ -145,7 +148,7 @@ final class Migration implements Closeable {
   events.on("approve",ch.digits,0,count,total);
   if(!ready.await(3,TimeUnit.MINUTES)||!approved)throw new Failure("本次换机未确认");
   check();
-  sendIndex(ch,index);
+  sendIndex(ch,index,includeDates);
   byte[] buffer=new byte[BLOCK];long done=0;int n=0;
   events.on("sending","正在核对已有文件",0,count,total);
   for(Vault.Item it:index.items.values()){
@@ -176,13 +179,13 @@ final class Migration implements Closeable {
  }
  // Count once, then stream the same manifest over the existing frames. This
  // keeps the wire format and block limit used by older phones.
- private void sendIndex(Channel ch,Vault.Index index)throws Exception{
+ private void sendIndex(Channel ch,Vault.Index index,boolean includeDates)throws Exception{
   class Count extends OutputStream{
    long length;
    @Override public void write(int b)throws IOException{length++;}
    @Override public void write(byte[] b,int off,int n)throws IOException{check();length+=n;}
   }
-  Count count=new Count();Vault.writeIndex(index,count);
+  Count count=new Count();Vault.writeIndex(index,count,includeDates);
   if(count.length<=0||count.length>Vault.INDEX_LIMIT)throw new Failure("资料库目录太大");
   ch.number(count.length);
   OutputStream frames=new OutputStream(){
@@ -195,7 +198,7 @@ final class Migration implements Closeable {
     }
    }
   };
-  Vault.writeIndex(index,new BufferedOutputStream(frames,BLOCK));
+  Vault.writeIndex(index,new BufferedOutputStream(frames,BLOCK),includeDates);
  }
  private Vault.Index receiveIndex(Channel ch)throws Exception{
   final long length=ch.number();if(length<=0||length>Vault.INDEX_LIMIT)throw new IOException();

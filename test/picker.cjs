@@ -81,6 +81,12 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   await page.touchscreen.tap(112,347);assert.equal(await count(),0);
   await page.evaluate(()=>document.querySelector('#pickScroll').scrollTop=1e7);
   await page.waitForSelector('[data-go="pick:p20012"]');await click('pick:p20012');assert.equal(await count(),1);
+  const reveal=page.locator('[data-go="showFilters"]');
+  assert(await reveal.isVisible(),'downward browsing must expose a compact way to bring search back');
+  const tall=await page.locator('#pickScroll').evaluate(e=>e.clientHeight);
+  await click('showFilters');
+  assert(await page.locator('#pickSearch').isVisible(),'expand picker tools');
+  assert(tall>await page.locator('#pickScroll').evaluate(e=>e.clientHeight)+50,'compact mode must give the gallery more room');
   await click('pickDensity');await click('pickCols:6');
   assert.equal(await page.evaluate(()=>model.cols),6);
   await page.selectOption('#deviceAlbum','a');await click('pickType:视频');

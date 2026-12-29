@@ -19,6 +19,7 @@ final class Transfer implements Closeable {
  volatile boolean paired,stopped;
  volatile long last=System.nanoTime();
  volatile int received;
+ volatile int added;
  private int tries;
  private final HashMap<String,String> done=new HashMap<>();
  private final Object upload=new Object();
@@ -63,7 +64,7 @@ final class Transfer implements Closeable {
   changed.run();
  }
  String status(){
-  return "{\"url\":"+Vault.quote("http://"+host)+",\"code\":"+Vault.quote(paired?"":code)+",\"paired\":"+paired+",\"count\":"+received+",\"share\":"+share+",\"stopped\":"+stopped+"}";
+  return "{\"url\":"+Vault.quote("http://"+host)+",\"code\":"+Vault.quote(paired?"":code)+",\"paired\":"+paired+",\"count\":"+received+",\"added\":"+added+",\"share\":"+share+",\"stopped\":"+stopped+"}";
  }
  static String line(InputStream in)throws IOException{
   StringBuilder b=new StringBuilder();
@@ -219,7 +220,7 @@ final class Transfer implements Closeable {
     });
     String reply="{\"next\":"+total+",\"done\":true,\"duplicate\":"+result.duplicate+"}";
     if(done.size()>4096)done.clear();
-    done.put(key,reply);received++;changed.run();return reply;
+    done.put(key,reply);if(!result.duplicate)added++;received++;changed.run();return reply;
    }finally{partials.remove(key);u.file.delete();}
   }
  }

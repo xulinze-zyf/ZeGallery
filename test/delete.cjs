@@ -48,7 +48,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   assert.equal(await page.evaluate(()=>calls.length),0);
   await page.evaluate(()=>window.failing=true);await remove();assert.equal(await focus(),1);assert.deepEqual(await state(),[]);
   await remove();assert.equal(await focus(),2);assert.deepEqual(await state(),[1]);
-  await tap('close');await tap('import');await tap('storage');await tap('trash');await tap('open:1');
+  await tap('close');await tap('settings');await tap('safety');await tap('trash');await tap('open:1');
   assert.equal(await btn('deleteItem').count(),0);assert.equal(await btn('purge').count(),0);
   await tap('recover');await wait();assert.deepEqual(await state(),[]);
   assert.deepEqual(await page.evaluate(()=>find(1).albums),['旅行','其它']);

@@ -71,6 +71,17 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
   const orig=await page.evaluate(()=>document.querySelector('#pickScroll').scrollTop);
   await click('months');await page.waitForSelector('.monthCard');
   assert.equal(await page.locator('.monthCard').count(),211);
+  for(const [width,height] of [[320,568],[360,640],[640,360],[740,360],[390,806]]){
+   await page.setViewportSize({width,height});await page.waitForTimeout(180);
+   const m=await page.evaluate(()=>{
+    const text=$('#pickDate'),label=$('.accessChoice'),scroller=$('#pickScroll'),card=$('.monthCard');
+    return {fits:text.scrollWidth<=text.clientWidth+1,partial:label.scrollWidth<=label.clientWidth+1,
+     first:card.getBoundingClientRect().bottom<=scroller.getBoundingClientRect().bottom+1,
+     width:$('.picker').scrollWidth,actual:$('.picker').clientWidth};
+   });
+   if(width===320||width===640)await page.screenshot({path:path.join(temp,'110-months-'+width+'.png')});
+   assert(m.fits&&m.partial&&m.first&&m.width===m.actual,JSON.stringify({width,height,m}));
+  }
   await page.waitForTimeout(250);
   assert(await page.locator('.monthArt img[src]').count()<80,'decoded too many offscreen months');
   await page.selectOption('#jumpYear','2017');

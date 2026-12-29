@@ -8,16 +8,17 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 
 ## 下载安装
 
-> **1.9.2 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0、10、15、16 模拟器上分项测试。试用前请在应用之外保留重要原件，并验证导出的备份。详见[测试范围与已知限制](docs/v1.9.2.md)。
+> [!WARNING]
+> **1.10.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用之外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。详见[本版变化与测试范围](docs/v1.10.0.md)。
 >
-> **Pre-release 1.9.2 has not been tested on a physical Android device.** Keep a separate copy of important files before upgrading.
+> **1.10.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
 
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
+| [1.10.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.10.0) | [下载 1.10.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.10.0/ZeGallery-1.10.0.apk) | 试用拍摄月份、连续整理、换机入口和备份恢复结果 |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
-| [1.9.2 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.9.2) | [下载 1.9.2](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.2/ZeGallery-1.9.2.apk) | 试用换机与备份复核、大图整理、视频播放和旧系统兼容性修复 |
 
-[1.9.2 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.9.2/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
+[1.10.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.10.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
@@ -47,7 +48,16 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 - **收藏夹和标签**　一张图片可加入多个收藏夹。看大图时可以直接归类，保存后仍停留在原图，保留缩放和拖动位置。
 - **视频播放**　支持 0.25 倍速、手势调节进度、长按加速和继续播放。
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
-- **换机与备份**　在两部手机的「＋ → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。
+- **换机与备份**　在两部手机的「设置 → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。1.9.x 用户可从「＋」进入换机。
+
+### 1.10.0 试用指南
+
+- **换新手机**　首次打开点「从旧手机或备份恢复」。从旧手机直接接收，或选择可信的 ZIP。导入后会提示本机副本占用的空间和卸载的影响。
+- **查找照片**　点图库第一组日期，选择「拍摄月份」并快速跳转。旧图库可从原件补读日期，读不到的放在「日期未知」。手动排过序的收藏夹保留自己的顺序。
+- **整理资料**　手机选图向下浏览时收起筛选栏。图库里有文档才出现「文件」。用「＋」添加，在收藏夹右上角的「…」管理分类。
+- **看清恢复结果**　导出与合并恢复显示分阶段进度，最终写入前可以取消。结果会列出新增和更新数量，区分找回回收站项目、补标签、恢复喜欢和修复原件等变化。
+
+带拍摄日期的新备份请用 1.10.0 或更新版恢复。推荐两部手机都升级到同一版本。给旧版接收端发送时，可以在换机页勾选兼容旧版，本次省略拍摄日期索引。详见[兼容性与测试范围](docs/v1.10.0.md)。
 
 ### 1.9.2 预发布版改进
 

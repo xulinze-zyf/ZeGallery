@@ -11,12 +11,12 @@ import java.util.concurrent.*;
 public final class VersionMoveCheck {
  public static final class Side implements Callable<Boolean>,Closeable {
   private final File root;
-  private final boolean sender;
+  private final boolean sender,legacyRecipient;
   private final BlockingQueue<String> code,confirmation;
   private volatile Migration task;
   private boolean finished;
-  public Side(File dir,boolean out,BlockingQueue<String> ticket,BlockingQueue<String> digits){
-   root=dir;sender=out;code=ticket;confirmation=digits;
+  public Side(File dir,boolean out,BlockingQueue<String> ticket,BlockingQueue<String> digits,boolean legacy){
+   root=dir;sender=out;code=ticket;confirmation=digits;legacyRecipient=legacy;
   }
   private void stage(String stage,String text,int pct,int count,long total){
    if(stage.equals("qr"))code.add(text);
@@ -37,6 +37,7 @@ public final class VersionMoveCheck {
    byte[] big=new byte[2*1024*1024+113];new Random(12345).nextBytes(big);
    byte[] shared={3,17,2,9,57},local={2,22,117};
    if(sender){
+    if(legacyRecipient)db.setDayReader((file,type)->20240229);
     put(db,"风景.mp4","出游/春天",big);
     put(db,"收藏.jpg","相片",shared);
     put(db,"回收.jpg","相片",new byte[]{19,6});
@@ -52,7 +53,8 @@ public final class VersionMoveCheck {
    }
    task=new Migration(db,this::stage);
    InetAddress loop=InetAddress.getByName("127.0.0.1");
-   if(sender)task.send(loop);
+   if(sender&&legacyRecipient)task.send(loop,true,false);
+   else if(sender)task.send(loop);
    else{
     String ticket=code.poll(10,TimeUnit.SECONDS);
     if(ticket==null)throw new AssertionError("No pairing code");
@@ -68,6 +70,7 @@ public final class VersionMoveCheck {
    if(!same.hidden||!clip.liked||!Arrays.equals(big,Files.readAllBytes(db.original(clip).toPath()))||
       !Arrays.equals(shared,Files.readAllBytes(db.original(same).toPath())))throw new AssertionError("Changed original");
    if(sender){
+    if(legacyRecipient&&clip.takenDay!=20240229)throw new AssertionError("Source date changed");
     if(!db.item(3).trash)throw new AssertionError("Source changed");
    }else if(visible.contains("回收.jpg")||visible.contains("本机.jpg")||!hidden.contains("本机.jpg")||
       !hidden.contains("已有")||!Arrays.equals(local,Files.readAllBytes(db.original(db.item(2)).toPath()))){
@@ -84,7 +87,8 @@ public final class VersionMoveCheck {
    if(!source.equals(c.getProtectionDomain().getCodeSource().getLocation()))throw new AssertionError("Unexpected version "+name);
   }
   Class<?> side=Class.forName(pkg+".VersionMoveCheck$Side",true,loader);
-  return (Callable<?>)side.getConstructors()[0].newInstance(file,send,code,digits);
+  boolean legacy=send&&source.equals(VersionMoveCheck.class.getProtectionDomain().getCodeSource().getLocation());
+  return (Callable<?>)side.getConstructors()[0].newInstance(file,send,code,digits,legacy);
  }
  private static void test(Path scratch,URL src,URL dst,URL runner)throws Exception{
   Path root=Files.createTempDirectory(scratch,"cross-move-");

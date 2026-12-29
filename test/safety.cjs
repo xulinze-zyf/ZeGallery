@@ -47,7 +47,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   await page.evaluate(()=>{mock.stats.verifyFailed=Date.now();safetyCenter()});await see('最近一次验证未通过');
   await tap('restore');await tap('verifyBackup');await page.evaluate(()=>inspectionAway());
   assert.equal(await page.locator('.sheet').count(),0);assert.equal(await page.evaluate(()=>mock.restores),0);
-  await tap('import');await tap('storage');await tap('restore');await tap('restoreYes');assert.equal(await page.evaluate(()=>mock.restores),1);
+  await tap('settings');await tap('safety');await tap('restore');await tap('restoreYes');assert.equal(await page.evaluate(()=>mock.restores),1);
   await tap('settings');await tap('protection');await tap('shield');await tap('outgoingCheck');await tap('lock');
   assert.deepEqual(await page.evaluate(()=>[mock.cfg.shield,mock.cfg.outgoingCheck,mock.cfg.locked]),[true,true,true]);
   await tap('clearPickHistory');await tap('protection');assert.equal(await page.evaluate(()=>mock.clears),0);

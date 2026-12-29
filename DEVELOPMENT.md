@@ -1,8 +1,16 @@
-# 拾光 1.9.2 开发与测试记录
+# 拾光 1.10.0 开发与测试记录
 
 返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
 
-本版本沿用原包名 app.shiguang.local，versionCode 为 24。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+本版本沿用原包名 app.shiguang.local，versionCode 为 25。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.10.0 日期、恢复反馈与单项编辑
+
+- CaptureDay 保存日历日期。系统相册选图优先按手机本地时区转换 DATE_TAKEN，其他情况尝试读取 EXIF DateTimeOriginal 或视频日期。无值、无效日期和常见的视频零值保持未知。旧图库从界面手动补读，跳过回收站，普通与隐私范围分别处理。读完若目录已经变更，放弃该次写入。
+- 目录中有日期时写入 Shiguang/4，以 D、项目 ID、YYYYMMDD 三列记录已知日期。无日期时仍可用 Shiguang/3。日期和其他记录一起参与摘要。ZIP 和 SG2 迁移沿用现有封装方式。兼容发送会仅为本轮输出省略日期，原目录保持不变。新版读旧版格式，旧版无法读取含日期的新版目录或备份。
+- 恢复在核对整个 ZIP 及复核待发布原件后合并。RestoreReport 统计已更新的唯一项目，另列可能重叠的具体变化。报告只传递至多 10 个普通项目编号，界面在用户展开后显示文件名。ArchiveJob 在原件读写中接受取消，提交前封闭取消入口。导出取消时不写入完成标记。
+- 大图的单项编辑把旧目录摘要、提交后的摘要和可见记录交给界面。版本、查看范围或项目不匹配时完整重载。新建收藏夹、手动排序及封面调整也走完整刷新。普通单项编辑在关闭大图时重绘列表。
+- Release110Check、release110.cjs 覆盖日期、重复恢复、异常与取消、只显示普通项目名、首批导入、菜单及连续编辑。months.cjs 和 picker.cjs 增加小屏、横屏、部分权限与滚动检查。设备记录和版本限制见[1.10.0 测试说明](docs/v1.10.0.md)。
 
 ## 1.9.2 故障修复与回归测试
 
@@ -12,7 +20,7 @@
 - 选图时对权限范围缩小留下的未核对勾选给出选择。大图编辑保留当前项和缩放，退出后重新按筛选条件显示。另存与播放器返回时，重建的普通图库会等待验证并复查目标。播放器保留同一任务中的静音、亮度和位置。见 journey.cjs、viewer-context.cjs、phone.cjs 和 player.cjs。
 - 旧版 Android WebView 的图库与播放器控制层增加绘制兼容处理，视频仍使用硬件纹理。图列表在主区域滚动。没有原生照片方向支持的 WebView 读取 JPEG 的 EXIF，页面根据请求序号应用显示变换。见 orientation.cjs 和[设备记录](docs/v1.9.2.md)。
 
-### 一次运行本版本的回归测试
+## 一次运行本版本的回归测试
 
 在已配置 JDK、Node.js、Playwright、Chrome 和带 libx264 的 FFmpeg 的 Windows 终端运行以下命令。测试目录由脚本在 scratch 下独立创建。无需连接手机或提供签名材料。
 
@@ -20,7 +28,7 @@
 ./test/run-audit.ps1 -Platform "$env:ANDROID_HOME/platforms/android-35/android.jar"
 ```
 
-可用 `-TestVideo` 指定自行生成的 46 秒无声测试 MP4，省去 FFmpeg 生成步骤。脚本包括 29 次 JVM 测试运行与 14 组浏览器测试。旧版样本升级和 Android 模拟器测试独立执行。详见[版本检查说明](docs/v1.9.2.md)。
+可用 `-TestVideo` 指定自行生成的 46 秒无声测试 MP4，省去 FFmpeg 生成步骤。脚本包括 30 次 JVM 测试运行与 15 组浏览器测试。旧版样本升级和 Android 模拟器测试独立执行。详见[版本检查说明](docs/v1.10.0.md)。
 
 LibraryModelCheck 默认使用三组种子，共执行 900 步。扩展检查可在上面脚本完成后执行以下命令。将 `$work` 设为脚本输出的 Test workspace 路径。扩展运行包括默认种子，统计时不重复相加。
 

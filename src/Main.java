@@ -34,8 +34,27 @@ public class Main extends Activity {
  private int exportId=Integer.MIN_VALUE;
  private static Vault shared;
  private static synchronized Vault library(File base)throws IOException{
-  if(shared==null)shared=new Vault(base);
+  if(shared==null){
+   shared=new Vault(base);
+   shared.setDayReader(Main::readCaptureDay);
+  }
   return shared;
+ }
+ private static int readCaptureDay(File original,String type){
+  try{
+   if("图片".equals(type)){
+    ExifInterface exif=new ExifInterface(original.getAbsolutePath());
+    return CaptureDay.metadata(exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL),false);
+   }
+   if("视频".equals(type)){
+    MediaMetadataRetriever reader=new MediaMetadataRetriever();
+    try{
+     reader.setDataSource(original.getAbsolutePath());
+     return CaptureDay.metadata(reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE),true);
+    }finally{reader.release();}
+   }
+  }catch(IOException|RuntimeException unsupported){/* Metadata is optional. */}
+  return 0;
  }
  private final boolean privateView=this instanceof PrivateGallery;
  private static final Object thumbnails=new Object();
@@ -205,7 +224,7 @@ public class Main extends Activity {
   catch(RuntimeException e){toast("无法打开系统文件选择器");}
  }
  private void guardWindow(){
-  if(protectedView()||screenShield()||guarded||browsing||inspecting||showingReport||moving!=null||lan!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if(protectedView()||screenShield()||guarded||browsing||inspecting||showingReport||moving!=null||lan!=null||operation!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
  }
  private void colors(boolean dark){
@@ -530,7 +549,7 @@ public class Main extends Activity {
   moving=task;getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_SECURE);
   work.execute(()->{
    try{
-    if(sender)task.send(address(),authorized);
+    if(sender)task.send(address(),authorized,!"legacy".equals(ticket));
     else task.receive(Migration.Ticket.parse(ticket));
    }catch(Exception|OutOfMemoryError ex){
     String reason=ex instanceof OutOfMemoryError||ex.getCause() instanceof OutOfMemoryError?
@@ -559,6 +578,21 @@ public class Main extends Activity {
    else startInspection(null,false);
   });}
   @JavascriptInterface public void endInspection(){ui.post(()->{if(alive)stopInspection();});}
+  @JavascriptInterface public void cancelOperation(){safely(()->{
+   if(active&&operation!=null)operation.askToCancel();
+  });}
+  @JavascriptInterface public void readDates(){safely(()->{
+   if(active&&!guarded)libraryOperation("dates",job->{
+    int n=vault.fillDates(privateView,job,(done,total)->job.progress("正在读取拍摄日期",done,total,0,0,0,-1));
+    return "datesRead("+n+")";
+   });
+  });}
+  @JavascriptInterface public void sortByCapture(boolean enabled){
+   if(!guarded)prefs.edit().putBoolean("byCapture",enabled).apply();
+  }
+  @JavascriptInterface public void storageUnderstood(){
+   if(!guarded&&!privateView)prefs.edit().putBoolean("storageUnderstood",true).apply();
+  }
   @JavascriptInterface public void protection(String setting,boolean enabled){safely(()->{
    if(!active||privateView||(!setting.equals("shield")&&!setting.equals("outgoingCheck")))return;
    Runnable change=()->{
@@ -574,7 +608,8 @@ public class Main extends Activity {
    post("clearedHistory("+saved+")");
   });}
   @JavascriptInterface public String options(){
-   return "{\"version\":"+Vault.quote(installedVersion)+",\"privateView\":"+privateView+",\"locked\":"+prefs.getBoolean("locked",false)+",\"shield\":"+screenShield()+",\"outgoingCheck\":"+requireCheck()+",\"dark\":"+prefs.getBoolean("dark",false)+",\"columns\":"+prefs.getInt("columns",3)+",\"hasPrivate\":"+vault.hasPrivate()+"}";
+   return "{\"version\":"+Vault.quote(installedVersion)+",\"privateView\":"+privateView+",\"locked\":"+prefs.getBoolean("locked",false)+",\"shield\":"+screenShield()+",\"outgoingCheck\":"+requireCheck()+",\"dark\":"+prefs.getBoolean("dark",false)+",\"columns\":"+prefs.getInt("columns",3)+",\"hasPrivate\":"+vault.hasPrivate()+
+     ",\"byCapture\":"+prefs.getBoolean("byCapture",false)+",\"storageUnderstood\":"+prefs.getBoolean("storageUnderstood",false)+"}";
   }
   @JavascriptInterface public void layout(int cols,boolean dark){
    if(guarded||cols<2||cols>5)return;
@@ -639,7 +674,12 @@ public class Main extends Activity {
   @JavascriptInterface public long moveSize(){return vault.pendingMove(false);}
   @JavascriptInterface public void cleanMove(){if(moving==null)runJob(()->done(vault.pendingMove(true)==0?"已清理未完成的迁移缓存":"部分缓存暂时无法删除"));}
   private Vault.Snapshot pages;
-  @JavascriptInterface public String snapshot(){pages=vault.pages(privateView);return nextSnapshot();}
+  private String pageRevision="";
+  @JavascriptInterface public String snapshot(){pages=vault.pages(privateView);pageRevision=pages.revision();return nextSnapshot();}
+  @JavascriptInterface public String snapshotRevision(){return pageRevision;}
+  private void doneOne(String message,String base,int id){
+   post("complete("+Vault.quote(message)+",false,"+vault.editedItem(base,id,privateView)+")");
+  }
   @JavascriptInterface public String nextSnapshot(){
    if(pages==null)return "{\"items\":[],\"folders\":[]}";
    String page=pages.nextPage();
@@ -650,7 +690,16 @@ public class Main extends Activity {
    runJob(()->{
     JSONArray list=new JSONArray(keys);int[] ids=new int[list.length()];
     for(int i=0;i<ids.length;i++)ids[i]=list.getInt(i);
-    vault.annotateScoped(ids,mode,tags,note,folder,cover,privateView);done("set".equals(mode)?"收藏信息已保存":"已更新 "+ids.length+" 项");
+    if(ids.length==1&&"set".equals(mode)&&"".equals(folder)){
+     synchronized(vault){
+      String base=vault.revision();
+      vault.annotateScoped(ids,mode,tags,note,folder,cover,privateView);
+      doneOne("收藏信息已保存",base,ids[0]);
+     }
+    }else{
+     vault.annotateScoped(ids,mode,tags,note,folder,cover,privateView);
+     done("set".equals(mode)?"收藏信息已保存":"已更新 "+ids.length+" 项");
+    }
    });
   }
   @JavascriptInterface public void update(String op,String name,String json){
@@ -658,6 +707,14 @@ public class Main extends Activity {
     JSONArray array=new JSONArray(json);int[] ids=new int[array.length()];
     for(int i=0;i<ids.length;i++)ids[i]=array.getInt(i);
     if(privateView&&(op.equals("order")||op.equals("fileOne")||op.equals("undoFile")))throw new IOException("请在普通图库中整理");
+    if(ids.length==1&&(op.equals("love")||op.equals("unlove")||op.equals("add"))){
+     synchronized(vault){
+      String base=vault.revision();
+      vault.updateScoped(op,name,ids,privateView);
+      doneOne(op.equals("add")?"已加入收藏夹":"已保存",base,ids[0]);
+     }
+     return;
+    }
     if(op.equals("purge")){
      List<Vault.Item> pending=new ArrayList<>();
      for(int id:ids){Vault.Item item=allowedItem(id);if(item!=null&&item.trash)pending.add(item);}
@@ -859,6 +916,7 @@ public class Main extends Activity {
   try(InputStream in=cr.openInputStream(uri)){
    if(in==null)throw new IOException("无法读取文件");
    file=vault.stage(in,name,size);
+   if(picked!=null)file.takenDay=CaptureDay.fromMillis(picked.takenMs,java.time.ZoneId.systemDefault());
    return file;
   }catch(IOException|RuntimeException e){
    if(file!=null)file.close();
@@ -949,21 +1007,95 @@ public class Main extends Activity {
    else restoreDocument(uri);
   }else if(code==14&&uri!=null&&!privateView)startInspection(uri,false);
  }
+ private LibraryOperation operation;
+ private final class LibraryOperation extends Vault.ArchiveJob {
+  final String type;
+  long last;
+  String previousStep="";
+  long requiredBytes,availableBytes=-1;
+  boolean finalSent;
+  AlertDialog question;
+  LibraryOperation(String type){this.type=type;}
+  void askToCancel(){
+   if(isFinishing()||question!=null||!pauseForDecision())return;
+   String action="export".equals(type)?"导出备份":"dates".equals(type)?"补读日期":"合并恢复";
+   String note="export".equals(type)?"取消后，请勿使用尚未完成的 ZIP。":"取消后，不会将本次更改写入图库。";
+   try{
+    question=new AlertDialog.Builder(Main.this)
+      .setTitle("取消"+action+"？").setMessage(note+"离开此页面也会取消本次操作。")
+      .setNegativeButton("继续",null)
+      .setPositiveButton("确认取消",(dialog,which)->{
+       if(cancel())post("operationCancelling()");
+      }).create();
+    question.setOnDismissListener(dialog->{question=null;proceed();});
+    if(question.getWindow()!=null)question.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    question.show();
+   }catch(RuntimeException unableToShow){cancel();closeQuestion();}
+  }
+  void closeQuestion(){
+   if(question!=null){question.dismiss();question=null;}
+  }
+  @Override void progress(String step,int done,int count,long bytes,long total,long need,long free){
+   if(free>=0){requiredBytes=need;availableBytes=free;}
+   long now=SystemClock.elapsedRealtime();boolean canCancel=cancellable();
+   // Never flood the UI on short files, but show the start of each major phase.
+   boolean phase=!previousStep.equals(step)&&(done==0||step.equals("正在核对备份目录"));
+   if(!active()||finalSent||last!=0&&canCancel&&!phase&&now-last<140)return;
+   last=now;previousStep=step;finalSent=!canCancel;
+   String js="operationProgress("+Vault.quote(type)+","+Vault.quote(step)+","+done+","+count+","+
+      bytes+","+total+","+need+","+free+","+canCancel+")";
+   ui.post(()->{if(alive&&operation==this&&active())web.evaluateJavascript(js,null);});
+  }
+ }
+ private interface OperationTask {String run(LibraryOperation operation)throws Exception;}
+ private void libraryOperation(String type,OperationTask task){
+  if(operation!=null||!alive)return;
+  LibraryOperation job=new LibraryOperation(type);operation=job;
+  guardWindow();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  job.progress("正在读取目录",0,0,0,0,0,-1);
+  work.execute(()->{
+   String js;
+   try{js=task.run(job);}
+   catch(Exception|OutOfMemoryError failure){
+    String reason="操作未完成，请保留原件并检查可用空间。";
+    boolean noSpace=job.active()&&"手机存储空间不足".equals(failure.getMessage());
+    if(!job.active())reason="已取消操作。";
+    else if(failure instanceof OutOfMemoryError)reason="内存不足，请保留原件和备份。";
+    else if(noSpace)reason="手机存储空间不足，请先腾出空间再重试。";
+    else if("restore".equals(type))reason="恢复未完成。请先验证备份，检查手机空间和本机原件。";
+    if("export".equals(type))reason+="请勿使用未完成的 ZIP，建议另选位置重新导出。";
+    js="operationFailed("+Vault.quote(type)+","+Vault.quote(reason)+","+!job.active()+","+
+       job.requiredBytes+","+(noSpace?job.availableBytes:-1)+")";
+   }
+   String result=js;
+   ui.post(()->{
+    if(!alive||job!=operation)return;
+    job.closeQuestion();operation=null;
+    boolean report=result.startsWith("restoreFinished(");
+    showingReport=report&&active&&!guarded;
+    getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);guardWindow();
+    if(report&&!showingReport)web.evaluateJavascript("complete('已合并备份，请重新核对图库')",null);
+    else web.evaluateJavascript(result,null);
+   });
+  });
+ }
  private void writeExport(Uri uri,int id,boolean verified,String revision){
-  runJob(()->{
-   Vault.CopyTarget destination=()->getContentResolver().openOutputStream(uri,"wt");
-   if(id<0){
-    Vault.Report report=vault.exportBackup(destination,verified,id==ORDINARY,revision);
+  Vault.CopyTarget destination=()->getContentResolver().openOutputStream(uri,"wt");
+  if(id<0){
+   libraryOperation("export",job->{
+    Vault.Report report=vault.exportBackup(destination,verified,id==ORDINARY,revision,job);
     if(id==FULL)prefs.edit().putLong("fullAt",System.currentTimeMillis()).putString("fullArchive",report.archive)
      .putString("fullRevision",report.revision).remove("matchedAt").apply();
-   }else vault.exportOriginal(id,privateView,revision,destination);
-   if(id<0)post("backupSaved("+(id==FULL)+")");else post("originalSaved('原文件已另存')");
-  },id>=0);
+    return "backupSaved("+(id==FULL)+")";
+   });
+  }else runJob(()->{
+   vault.exportOriginal(id,privateView,revision,destination);post("originalSaved('原文件已另存')");
+  },true);
  }
  private void restoreDocument(Uri uri){
-  runJob(()->{try(InputStream in=getContentResolver().openInputStream(uri)){
+  libraryOperation("restore",job->{try(InputStream in=getContentResolver().openInputStream(uri)){
    if(in==null)throw new IOException("无法读取备份");
-   done("恢复完成，新增 "+vault.importZip(in)+" 项");
+   return "restoreFinished("+vault.restoreZip(in,job).json()+")";
   }});
  }
  private void updateDraftFolder(String before,String after){
@@ -1030,9 +1162,11 @@ public class Main extends Activity {
     }
    }
    if(choices!=null)finishDraft(failures);
-   done("新增 "+(idx-dup-fail)+" 项"+(dup>0?"，去重 "+dup+" 项":"")
+   int added=idx-dup-fail;
+   String status="新增 "+added+" 项"+(dup>0?"，去重 "+dup+" 项":"")
       +(changed>0?"，"+changed+" 项名称或大小已变化，请重选":"")
-      +(fail>changed?"，"+(fail-changed)+" 项未导入，请检查原件和空间":""));
+      +(fail>changed?"，"+(fail-changed)+" 项未导入，请检查原件和空间":"");
+   post("importComplete("+Vault.quote(status)+","+added+")");
   });
  }
  @Override protected void onResume(){
@@ -1044,6 +1178,9 @@ public class Main extends Activity {
  @Override protected void onPause(){resumed=false;check.pause();super.onPause();}
  @Override protected void onStart(){super.onStart();active=true;}
  @Override protected void onStop(){
+  if(operation!=null&&("dates".equals(operation.type)||operation.question!=null)){
+   operation.cancel();operation.closeQuestion();
+  }
   if(inspecting||showingReport){stopInspection();post("inspectionAway()");}
   // A system credential activity may cover the connection sheet before the server starts.
   boolean awaitingPrompt=check.running()&&lan==null;
@@ -1058,6 +1195,7 @@ public class Main extends Activity {
  }
  @Override public void onBackPressed(){if(web==null||guarded)finish();else post("goBack()");}
  @Override protected void onDestroy(){
+  if(operation!=null){operation.cancel();operation.closeQuestion();}
   alive=false;pendingResult=null;inspectionId++;cancelQuery();check.close();endScan();stopTransfer();haltMove();work.shutdown();checks.shutdownNow();
   if(web!=null){web.removeJavascriptInterface("Phone");web.destroy();web=null;}
   super.onDestroy();
