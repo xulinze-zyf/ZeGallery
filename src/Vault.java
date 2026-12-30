@@ -537,6 +537,10 @@ final class Vault {
   }finally{if(fresh.isFile())fresh.delete();}
  }
  Item item(int id){return state.items.get(id);}
+ Item livePhoto(String hash){
+  Item it=state.byHash.get(hash);
+  return it!=null&&!it.hidden&&!it.trash&&"图片".equals(it.type)?it:null;
+ }
  Item scopedItem(int id,boolean hidden){
   Item i=state.items.get(id);return i!=null&&i.hidden==hidden?i:null;
  }
@@ -587,11 +591,20 @@ final class Vault {
   save(x);
  }
  Map<Long,Set<String>> imported(){
+  return imported(false);
+ }
+ // For an active import, avoid a stat of every original on disk. The
+ // candidate is verified in full at lookup and again before publication.
+ Map<Long,Set<String>> imported(boolean pictureLookup){
   Map<Long,Set<String>> matches=new HashMap<>();
   for(Item i:state.items.values()){
    if(i.trash||i.hidden)continue;
-   File file=original(i);if(file.isFile()&&file.length()==i.size)
-    matches.computeIfAbsent(i.size,k->new HashSet<>()).add(i.hash);
+   if(pictureLookup){
+    if(!"图片".equals(i.type))continue;
+   }else{
+    File file=original(i);if(!file.isFile()||file.length()!=i.size)continue;
+   }
+   matches.computeIfAbsent(i.size,k->new HashSet<>()).add(i.hash);
   }
   return matches;
  }
@@ -832,12 +845,15 @@ final class Vault {
  }
  // Verify and rewind the same file descriptor before publishing a copy or an HTTP response.
  FileInputStream openVerified(Item item,BooleanSupplier active)throws IOException{
+  return openVerified(item,active,null);
+ }
+ FileInputStream openVerified(Item item,BooleanSupplier active,LongConsumer progress)throws IOException{
   if(item==null)throw new IOException("文件已改变，请重新选择");
   File file=original(item);
   if(!file.isFile()||file.length()!=item.size)throw new IOException("找不到完整的原件，请检查备份");
   FileInputStream in=new FileInputStream(file);
   try{
-   if(!matches(in,item.hash,item.size,active))throw new IOException("原件校验失败，请检查备份或重新导入");
+   if(!matches(in,item.hash,item.size,active,new byte[131072],progress))throw new IOException("原件校验失败，请检查备份或重新导入");
    in.getChannel().position(0);return in;
   }catch(IOException|RuntimeException|Error ex){in.close();throw ex;}
  }
@@ -1089,6 +1105,9 @@ final class Vault {
    this.file=f;this.hash=hash;this.name=clean(name);this.size=size;
   }
   int takenDay;
+  // Alternative Android view of a verified existing picture. An ordinary
+  // import can add tags or folders but must not change its location data.
+  Item samePhoto;
   public void close(){file.delete();}
  }
  Staged stage(InputStream in,String name,long size)throws IOException{
@@ -1137,12 +1156,22 @@ final class Vault {
    for(Staged file:group){
     if(pending!=null)pending.check();
     if(!file.file.isFile()||file.file.length()!=file.size)throw new IOException("临时文件已变化，请重试");
-    Item i=x.byHash.get(file.hash);boolean dupe=i!=null;
+    Item i=x.byHash.get(file.hash);
+    if(i==null&&file.samePhoto!=null){
+     Item linked=x.byHash.get(file.samePhoto.hash);
+     if(linked==null||linked.id!=file.samePhoto.id||linked.hidden||linked.trash||
+         linked.size!=file.size||!"图片".equals(linked.type)||!verified(original(linked),linked.hash,linked.size))
+      throw new IOException("原有照片已变化，请重新导入");
+     i=linked;
+    }
+    boolean dupe=i!=null;
     // Only allocate a new index when metadata actually changes. A normal
     // import must never expose, relabel or restore a private original.
     if(!dupe||!i.hidden&&(i.trash||!i.tags.containsAll(tags)||!path.isEmpty()&&!i.albums.contains(path)
       ||i.takenDay==0&&file.takenDay!=0||Index.needsSuffix(i,file.name))){
-     if(x==before){x=edit();i=x.byHash.get(file.hash);}
+     // A location-only duplicate keeps the existing hash. edit() shares
+     // the original record until writable() detaches it below.
+     if(x==before)x=edit();
      if(dupe)i=x.withMediaSuffix(i,file.name);
      else{i=new Item(x.next,file.hash,file.name,System.currentTimeMillis(),file.size);x.add(i);}
      i=writable(x,i);
@@ -1152,7 +1181,7 @@ final class Vault {
     }
     File dest=original(i);
     boolean missing=!dest.isFile();
-    boolean replace=missing||!verified(dest,file.hash,file.size);
+    boolean replace=i.hash.equals(file.hash)&&(missing||!verified(dest,file.hash,file.size));
     if(pending!=null)pending.check();
     if(replace){
      Files.move(file.file.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
@@ -1162,6 +1191,44 @@ final class Vault {
    if(x!=before)save(x,pending);
    published=true;return results;
   }finally{finishInstall(plan,published);}
+ }
+ // Called only after explicit consent. Keep the existing identity and all
+ // annotations. The old file stays referenced until the new index commits.
+ interface LocationCheck {String withoutLocation(Staged full)throws IOException;}
+ Item completePhoto(Item expected,Staged full,LocationCheck projection,CancelCheck cancel)throws IOException{
+  cancel.check();
+  if(expected==null||expected.size!=full.size||expected.hash.equals(full.hash)||
+     !expected.hash.equals(projection.withoutLocation(full)))throw new IOException("无法确认照片版本");
+  requireCopy(full.file,full.hash,full.size,cancel,new byte[131072]);
+  return publishPhoto(expected,full,cancel);
+ }
+ private synchronized Item publishPhoto(Item expected,Staged full,CancelCheck cancel)throws IOException{
+  Item old=livePhoto(expected.hash);
+  if(old==null||old.id!=expected.id||references(full.hash))throw new IOException("图库中的照片已变化");
+  requireCopy(original(old),old.hash,old.size,cancel,new byte[131072]);
+  Item next=new Item(old.id,full.hash,old.name,old.created,full.size,old.type);
+  next.merge(old);
+  Index x=edit();
+  x.byHash.remove(old.hash);x.add(next);
+  x.covers.replaceAll((key,value)->value.equals(old.hash)?next.hash:value);
+  for(Map.Entry<String,LinkedHashSet<String>> e:x.orders.entrySet()){
+   if(!e.getValue().contains(old.hash))continue;
+   LinkedHashSet<String> order=new LinkedHashSet<>();
+   for(String key:e.getValue())order.add(key.equals(old.hash)?next.hash:key);
+   e.setValue(order);
+  }
+  File dest=original(next);
+  if(!Files.notExists(dest.toPath(),LinkOption.NOFOLLOW_LINKS))throw new IOException("需要重新核对照片");
+  // The same journal cleans up either interrupted installs or superseded
+  // versions. Recovery always skips the file referenced by the live index.
+  File journal=plan("import",Arrays.asList(next.hash,old.hash));
+  try{
+   cancel.check();
+   Files.move(full.file.toPath(),dest.toPath(),StandardCopyOption.ATOMIC_MOVE);
+   requireCopy(dest,next.hash,next.size,cancel,new byte[131072]);
+   save(x,cancel);
+   return next;
+  }finally{recoverPlan(journal);}
  }
  interface CopyTarget {OutputStream open()throws IOException;}
  private void checkRevision(String expected)throws IOException{

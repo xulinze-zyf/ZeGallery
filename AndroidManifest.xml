@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shiguang.local" android:versionCode="25" android:versionName="1.10.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shiguang.local" android:versionCode="28" android:versionName="1.11.0">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -7,10 +7,11 @@
 <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
 <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
 <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+<uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
 <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 <uses-feature android:name="android.hardware.camera" android:required="false"/>
 <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
-<application android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false" android:label="拾光" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@mipmap/launcher" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
+<application android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false" android:label="拾光" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher" android:supportsRtl="true" android:enableOnBackInvokedCallback="false">
 <activity android:name=".Main" android:exported="true" android:launchMode="singleTask" android:configChanges="screenSize|smallestScreenSize|keyboardHidden|orientation|screenLayout|uiMode" android:windowSoftInputMode="adjustResize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <intent-filter android:label="收藏到拾光">

@@ -9,16 +9,16 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 ## 下载安装
 
 > [!WARNING]
-> **1.10.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用之外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。详见[本版变化与测试范围](docs/v1.10.0.md)。
+> **1.11.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次尝试「仅留拾光」请用可丢弃的照片。详见[本版变化与测试范围](docs/v1.11.0.md)。
 >
-> **1.10.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
+> **1.11.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
 
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
-| [1.10.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.10.0) | [下载 1.10.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.10.0/ZeGallery-1.10.0.apk) | 试用拍摄月份、连续整理、换机入口和备份恢复结果 |
+| [1.11.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.11.0) | [下载 1.11.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.11.0/ZeGallery-1.11.0.apk) | 试用「仅留拾光」、拍摄信息核对、权限与备份提醒 |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
 
-[1.10.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.10.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
+[1.11.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.11.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
@@ -45,10 +45,17 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 ## 功能
 
 - **原件导入**　按拍摄时间或添加时间浏览，跨月份多选。应用保存原始文件，用缩略图加快浏览。
+- **仅留拾光（1.11.0 测试版）**　照片和视频在普通图库照常分类。Android 11 及以上可在核对完整原件后请求系统从手机相册移出。普通导入保留相册原图。对于能确认仅缺拍摄地点信息的照片，可自行选择是否补全。永久删除前会提示完整备份记录。回收站、其他副本和云端请分别检查。详见[使用方法和数据安全说明](使用说明.txt)。尚未经过安卓真机测试。
 - **收藏夹和标签**　一张图片可加入多个收藏夹。看大图时可以直接归类，保存后仍停留在原图，保留缩放和拖动位置。
 - **视频播放**　支持 0.25 倍速、手势调节进度、长按加速和继续播放。
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「设置 → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。1.9.x 用户可从「＋」进入换机。
+
+### 1.11.0 仅留拾光
+
+新文件从「＋ → 从手机导入图片或视频」勾选后点「仅留拾光」。已导入的照片或视频可在查看页点「仅留拾光」，也可多选后点「更多 → 从手机相册移出」。普通导入会保留相册原图。
+
+移到系统回收站后，「最近删除」仍可查看。永久删除相册原图可能让拾光中的文件成为唯一副本。请先打开副本并验证独立备份。Android 8 至 10 需要手动处理相册原图。详见[操作步骤与限制](docs/v1.11.0.md)。
 
 ### 1.10.0 试用指南
 

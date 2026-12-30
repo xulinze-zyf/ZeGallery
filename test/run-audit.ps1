@@ -35,7 +35,7 @@ try {
   if ($LASTEXITCODE) { throw "Check failed $Name $Mode" }
  }
  $checks = @(
-  'RecoveryCheck','Privacy','MoveCheck','OriginalCheck','MediaDates','ImportCheck','OrderCheck',
+  'RecoveryCheck','Privacy','AlbumCopiesCheck','PhotoVersionsCheck','MoveCheck','OriginalCheck','MediaDates','ImportCheck','OrderCheck',
   'PlaybackCheck','SafetyCheck','RoundTrip','DataEdgeCheck','StagingCheck','PurgeCheck',
   'SlowProviderCheck','BatchImportCheck','InstallCheck','ScopeCheck','SequenceCheck',
   'CatalogEditCheck','MoveIntegrityCheck','BackupRecordsCheck','LibraryModelCheck','Release110Check'
@@ -50,7 +50,7 @@ try {
  Invoke-ZeJavaCheck PCIndexCheck 128 100000
 
  $failed = @()
- $pages = @('transfer','safety','delete','settings','phone','journey','experience','player','picker','months','reconnect','viewer-context','pc-pages','orientation','release110')
+ $pages = @('transfer','safety','delete','settings','phone','journey','experience','player','picker','months','reconnect','viewer-context','pc-pages','orientation','release110','album-originals')
  foreach ($page in $pages) {
   Write-Output "[Browser] $page"
   node "test/$page.cjs" $work

@@ -28,6 +28,23 @@ final class DeviceLibrary {
   if(images&&videos)return 2;
   return images||videos||(Build.VERSION.SDK_INT>=34&&granted(c,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED))?1:0;
  }
+ static boolean fullMedia(Context c){
+  return Build.VERSION.SDK_INT>=29&&granted(c,Manifest.permission.ACCESS_MEDIA_LOCATION);
+ }
+ // Ordinary import and the picker badge must read the same representation.
+ // A request to remove a system original can never use a fallback stream.
+ static InputStream mediaStream(ContentResolver resolver,Uri uri,boolean preferFull,boolean requireFull)throws IOException{
+  if((preferFull||requireFull)&&Build.VERSION.SDK_INT>=29&&MediaStore.AUTHORITY.equals(uri.getAuthority())){
+   try{
+    InputStream in=resolver.openInputStream(MediaStore.setRequireOriginal(uri));
+    if(in!=null)return in;
+   }catch(FileNotFoundException|SecurityException|UnsupportedOperationException|IllegalArgumentException e){
+    if(requireFull)throw e;
+   }
+  }
+  if(requireFull)throw new IOException("无法读取完整原图");
+  return resolver.openInputStream(uri);
+ }
  private static Uri collection(boolean video){return video?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI;}
  // A provider may omit optional columns or return a different order.
  static final class Columns {
@@ -102,7 +119,10 @@ final class DeviceLibrary {
    Columns columns=new Columns(c);
    while(c.moveToNext()){
     cancel.throwIfCanceled();
-    Entry f=new Entry(video,c,columns);
+    Entry f;
+    try{f=new Entry(video,c,columns);}
+    catch(OperationCanceledException cancelled){throw cancelled;}
+    catch(RuntimeException invalidRow){someFailed=true;continue;}
     if(f.id<0){someFailed=true;continue;}
     if(!allowed.containsKey(f.key)){allowed.put(f.key,f);files.add(f);}
    }
@@ -128,17 +148,20 @@ final class DeviceLibrary {
  Entry selected(String key){return ready?allowed.get(key):null;}
  interface Matches {void send(List<String> ids,int checked,int total,int failed);}
  static boolean identical(InputStream in,long expected,Set<String> hashes,Vault vault,java.util.function.BooleanSupplier stillOpen)throws IOException{
+  String hash=digest(in,expected,stillOpen);
+  return !hash.isEmpty()&&hashes.contains(hash)&&vault.hasVerifiedCopy(hash,stillOpen);
+ }
+ private static String digest(InputStream in,long expected,java.util.function.BooleanSupplier stillOpen)throws IOException{
   java.security.MessageDigest md=Vault.digest();byte[] buf=new byte[131072];long read=0;
   for(int n;stillOpen.getAsBoolean()&&(n=in.read(buf))>=0;){
-   read+=n;if(read>expected)return false;
+   read+=n;if(read>expected)return "";
    md.update(buf,0,n);
   }
-  if(!stillOpen.getAsBoolean()||read!=expected)return false;
-  String hash=Vault.hex(md.digest());
-  return hashes.contains(hash)&&vault.hasVerifiedCopy(hash,stillOpen);
+  return !stillOpen.getAsBoolean()||read!=expected?"":Vault.hex(md.digest());
  }
- void findImported(Vault vault,Matches callback){
+ void findImported(Vault vault,boolean preferFull,Matches callback){
   Map<Long,Set<String>> hashes=vault.imported();
+  PhotoVersions.Lookup photos=new PhotoVersions.Lookup(vault,()->ready,hashes);
   ArrayList<Entry> candidates=new ArrayList<>();
   for(Entry e:files)if(hashes.containsKey(e.bytes))candidates.add(e);
   List<String> hits=new ArrayList<>();int n=0,failed=0,total=candidates.size();
@@ -146,9 +169,12 @@ final class DeviceLibrary {
   long last=System.nanoTime();
   for(Entry e:candidates){
    if(!ready)return;
-   try(InputStream in=resolver.openInputStream(e.uri())){
-    if(in==null)failed++;
-    else if(identical(in,e.bytes,hashes.get(e.bytes),vault,()->ready))hits.add(e.key);
+   PhotoVersions.Stream stream=()->mediaStream(resolver,e.uri(),preferFull,false);
+   try(InputStream in=stream.open()){
+    String hash=in==null?"":digest(in,e.bytes,()->ready);
+    if(hash.isEmpty())failed++;
+    else if(hashes.get(e.bytes).contains(hash)?vault.hasVerifiedCopy(hash,()->ready):
+         !e.video&&Build.VERSION.SDK_INT>=29&&photos.find(stream,hash,e.bytes)!=null)hits.add(e.key);
    }catch(IOException|RuntimeException ex){failed++;}
    if(!ready)return;
    n++;
