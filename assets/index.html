@@ -145,6 +145,22 @@ nav .batch{font-size:14px}
 .sheet .security{font-size:14px;text-align:center;color:#444f63}
 .sheet .item:active,.movechoice:active{background:#e5efff}
 .sheet .emptyhint{margin:3px 0 10px;color:#637181}
+.outChoices{display:flex;gap:10px;margin:7px 0 10px}
+.outChoices button{min-width:0;flex:1;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:13px 14px;min-height:82px;border-radius:16px;background:#edf5ff;color:#145ead}
+.outChoices button+button{background:#e7f6f2;color:#096b61}
+.outChoices button:active{opacity:.73}
+.outChoices svg{height:21px;width:21px;margin-bottom:2px}
+.outChoices b{font-size:15px;font-weight:600}
+.outChoices small{font-size:12px;color:inherit;opacity:.88;line-height:1.3}
+.dim .outChoices button{background:#203654;color:#b8d9ff}
+.dim .outChoices button+button{background:#153e3b;color:#a0e6d9}
+.sheet .outList{margin-top:12px;text-align:left;padding:13px 14px}
+.outList ol{margin:10px 0 0;padding-left:27px;line-height:1.55;font-size:13px}
+.outList li{padding:4px 0;overflow-wrap:anywhere;word-break:break-word;unicode-bidi:plaintext}
+.outList small{color:var(--muted);white-space:nowrap}
+.sheet .outNote{font-size:14px;line-height:1.58;margin:13px 0 6px}
+.sheet .outPaths{display:block;white-space:pre-line;color:inherit;font-weight:500;margin-top:6px}
+@media(max-width:350px){.outChoices{gap:7px}.outChoices button{padding:10px}.outChoices b{font-size:14px}}
 .shareTo{display:block;width:100%;padding:14px 10px;margin:14px 0 4px;background:#f1f5fb;border:0;color:#1a2335;font:inherit;border-radius:12px}
 .view{overflow:hidden;touch-action:none}
 .view img.normal{user-select:none;-webkit-user-drag:none;will-change:transform;touch-action:none}
@@ -689,8 +705,8 @@ function safetyTime(t){
 function safetyRow(action,icon,name,note){
  return button(action,'<span class="square">'+ico(icon)+'</span><span>'+name+'<small>'+esc(note)+'</small></span><span class="end">'+ico('ChevronRight')+'</span>','item');
 }
-function safetyCard(state,title,detail,body=''){
- return '<div class="safeBox '+state+'"><strong>'+ico(state==='caution'?'Attention':'Safe')+esc(title)+'</strong><p>'+esc(detail)+'</p>'+body+'</div>';
+function safetyCard(state,title,detail,body='',icon=''){
+ return '<div class="safeBox '+state+'"><strong>'+ico(icon||(state==='caution'?'Attention':'Safe'))+esc(title)+'</strong><p>'+esc(detail)+'</p>'+body+'</div>';
 }
 icons.Attention='<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/>';
 function safetyCenter(){
@@ -732,7 +748,7 @@ function protectionSettings(){
   setrow('shield','Screen','全局防截屏',!!config.shield)+
   '<p class="hint">将系统截屏和录屏限制扩展到普通图库与播放器。应用锁开启时和隐私收藏夹内始终启用保护。</p>'+
   setrow('outgoingCheck','Lock','敏感操作验证',!!config.outgoingCheck)+
-  '<p class="hint">从手机相册移出、另存原件、导出或恢复备份、换机发送、允许电脑浏览前验证身份。发送或完整导出隐私收藏始终需要验证。</p>'+
+  '<p class="hint">从手机相册移出、放回系统相册、分享或另存原件、导出或恢复备份、换机发送、允许电脑浏览前验证身份。发送或完整导出隐私收藏始终需要验证。</p>'+
   setrow('private','Folder','隐私收藏夹')+
   setrow('clearPickHistory','RotateCcw','清除导入草稿和位置')+
   '<p class="hint">隐私收藏夹通过系统验证控制访问，原件未单独加密。移入隐私收藏夹不会改动手机相册，关联的收藏夹名称可能可见。导出的 ZIP 没有密码保护。</p>'+
@@ -768,13 +784,15 @@ function operationProgress(type,step,done,count,bytes,total,need,free,cancellabl
  if(!$('#workStep')){
   clearTimeout(toastTimer);notice.textContent='';
   waiting(true);panel.classList.add('workPanel');coverDuringOperation(true);
-  const title=type==='dates'?'补读拍摄日期':type==='export'?'导出备份':'合并恢复';
+  const title=type==='send'?'准备分享原件':type==='putBack'?'放回系统相册':type==='dates'?'补读拍摄日期':type==='export'?'导出备份':'合并恢复';
   panel.innerHTML='<section class="workBox" role="dialog" tabindex="-1" aria-modal="true" aria-label="'+title+'"><h2>'+title+'</h2>'+
     '<div class="line"><strong id="workStep" aria-live="polite"></strong><b id="workPct"></b></div>'+
     '<progress id="workProgress" aria-label="当前阶段进度"></progress><p id="workSize"></p><p id="workSpace"></p>'+
     '<p id="workHint">请保持拾光在前台。大视频可能需要较长时间。</p><button id="cancelJob" type="button" class="mutebtn">取消操作</button></section>';
   panel.querySelector('section').focus();
   $('#cancelJob').onclick=()=>{if(!$('#cancelJob').disabled&&!$('#cancelJob').hidden)Phone.cancelOperation()};
+  if(type==='putBack')$('#workHint').textContent='请保持拾光在前台。中途停止时，已放回的副本会保留。';
+  if(type==='send')$('#workHint').textContent='核对完再打开系统分享面板。切到后台会停止准备。';
  }
  if($('#cancelJob').disabled)return;
  const meter=$('#workProgress'),value=hasBytes?bytes:done,limit=hasBytes?total:count;
@@ -2344,6 +2362,7 @@ function refresh(top=false){header();grid();nav();if(top)main.scrollTop=0}
 function reset(){q='';filter='全部';search=false;selectedTags.clear();choosing=false;sel.clear();viewId=null;dismiss()}
 function route(t,id=-1){review='';marked.clear();reset();trash=false;tab=t;album=id;refresh(true)}
 function dismiss(keepViewer=false){
+ outgoingChoice=null;outgoingRetry=null;
  zoom=null;gesture=null;
  endInspection();
  if(!keepViewer)filedInView.clear();
@@ -2588,6 +2607,68 @@ let destination=-1,pendingPut=null,restoring=null;
 icons.AlbumOut='<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.4"/><path d="m3 16 4-4 4 4 2-2m1-5h4"/>';
 function albumMedia(it){return it&&!it.trash&&(it.type==='图片'||it.type==='视频')}
 function selectedAlbumMedia(){return targets().filter(id=>albumMedia(find(id)))}
+icons.ShareFiles='<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/>';
+icons.ToAlbum='<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M12 2v10m-4-4 4 4 4-4M3 17l4-4 6 6 3-3 4 4"/>';
+let outgoingChoice=null,outgoingRetry=null;
+function canOfferBatch(){
+ return !!Phone.sendBatch&&choosing&&sel.size>0&&viewId===null&&!privateView&&!trash&&!review&&destination<0;
+}
+function batchMenu(){
+ if(!canOfferBatch())return '';
+ const n=selectedAlbumMedia().length;
+ return '<div class="outChoices">'+(n?button('putBack',ico('ToAlbum')+'<b>放回系统相册</b><small>'+n+' 项可放回</small>','','放回系统相册'):'')+
+  button('sendFiles',ico('ShareFiles')+'<b>分享原件</b><small>通过其他应用</small>','','分享原件')+'</div>';
+}
+function offerOutgoing(share){
+ if(!canOfferBatch())return;
+ const ids=share?[...sel]:selectedAlbumMedia();
+ if(!ids.length)return tip('请选择照片或视频');
+ if(ids.length>200)return sheet('请分批选择','<p>本次要处理 '+ids.length+' 项，每次最多 200 项。已保留勾选，可以返回调整。</p>'+button('close','返回选择','primary'));
+ const items=ids.map(find);
+ if(items.some(it=>!it||it.trash))return tip('选择已变化，请重新选择');
+ const photos=items.filter(it=>it.type==='图片').length,videos=items.filter(it=>it.type==='视频').length;
+ const others=ids.length-photos-videos,skip=sel.size-ids.length;
+ const parts=[photos?photos+' 张照片':'',videos?videos+' 个视频':'',others?others+' 份其他文件':''].filter(Boolean).join('、');
+ const title=share?'分享 '+ids.length+' 项原件？':'放回系统相册？';
+ const detail=share?'接收应用能读取并保存所选原件。拾光不会把它们另存到相册，也不会发送收藏夹、标签和备注。':
+  '新副本可能被其他应用读取或同步到云相册。拾光中的原件和分类保留，系统回收站不变。';
+ const paths=[photos?'照片 → Pictures/拾光':'',videos?'视频 → Movies/拾光':''].filter(Boolean).join('\n');
+ outgoingChoice={ids,share,revision:libraryRevision};
+ const conf=options();
+ sheet(title,'<div id="outConfirm" class="safety">'+
+  safetyCard('',parts+' · '+prettySize(sumBytes(items)).replace(' ','\u00a0'),detail,!share?'<span class="outPaths">'+paths+'</span>':'',share?'ShareFiles':'ToAlbum')+
+  (skip?'<p class="outNote">已跳过 '+skip+' 项非照片或视频文件。</p>':'')+
+  '<p class="outNote">原件可能包含拍摄地点等信息。'+(share?'请确认接收方。部分应用会限制数量、格式或压缩图片。':'只跳过能读取且内容完全相同的文件。同名不同内容会另取文件名。')+'</p>'+
+  (!share&&conf.legacyWrite?'<p class="hint">Android 8 和 9 需要允许写入存储空间才能放回。</p>':'')+
+  '<details class="outList"><summary>查看这 '+ids.length+' 项</summary><ol>'+items.map(it=>'<li><bdi>'+esc(it.name)+'</bdi> <small>'+prettySize(it.size)+'</small></li>').join('')+'</ol></details>'+
+  button('confirmOutgoing',(conf.outgoingCheck?'验证并':'')+(share?'选择分享应用':'放回 '+ids.length+' 项'),'primary')+button('close','取消','mutebtn')+'</div>');
+}
+function confirmOutgoing(){
+ const req=outgoingChoice;
+ if(!req||!$('#outConfirm')||!canOfferBatch())return;
+ const now=req.share?[...sel]:selectedAlbumMedia();
+ if(req.revision!==libraryRevision||now.length!==req.ids.length||now.some((id,i)=>id!==req.ids[i])){
+  dismiss();tip('选择已变化，请重新核对');return;
+ }
+ dismiss();waiting(true,req.share?'正在准备分享…':'正在准备放回…');
+ Phone.sendBatch(req.share,JSON.stringify(req.ids),req.revision);
+}
+function batchStopped(message){waiting(false);tip(message)}
+function batchReturned(r){
+ waiting(false);
+ const left=r.remaining||[],count=left.length;
+ outgoingRetry=count?left.slice():null;
+ const summary='新放回 '+r.saved+' 项'+(r.existing?'，已有 '+r.existing+' 项相同文件':'')+(count?'，未完成 '+count+' 项':'');
+ const title=r.changed?'图库已变化':r.stopped?'已停止放回':count?(r.saved||r.existing?'部分文件未放回':'未能放回'):r.saved?'放回完成':'相册已有相同文件';
+ const paths=[r.photos?'照片已存到 Pictures/拾光':'',r.saved>r.photos?'视频已存到 Movies/拾光':''].filter(Boolean);
+ const note=paths.length?paths.join('，')+'。相册可能稍后刷新。':'拾光里的原件和分类没有变化。';
+ sheet(title,'<div class="safety" id="outResult">'+safetyCard(count||r.cleanup?'caution':'good',summary,note)+
+  (r.failed?'<p>'+r.failed+' 项写入或核对失败。请检查原件、存储空间及权限。</p>':'')+
+  (r.limited?'<p>只能核对可读取的文件，其他目录中可能还有副本。</p>':'')+
+  (r.cleanup?'<p>有未完成的副本无法清理，请检查相册目录。</p>':'')+
+  (count&&!r.changed?button('selectRemaining','只选未完成的 '+count+' 项','primary'):'')+
+  button('batchDone','完成',count&&!r.changed?'mutebtn':'primary')+'</div>');
+}
 function albumPhotoUpdated(){
  // IDs and layout are stable. Refresh the snapshot revision without tearing
  // down the full-size viewer, changing zoom or resetting a batch selection.
@@ -2712,6 +2793,15 @@ function action(a){if(busy||removal&&!['cancelRemoval','confirmTrash','justUnfil
   Phone.mediaMove(picker.seq,JSON.stringify([...picker.selected.keys()]),picker.dest,picker.tags);
  }break;
  case 'albumOriginals':offerAlbumMove(false);break;
+ case 'putBack':offerOutgoing(false);break;
+ case 'sendFiles':offerOutgoing(true);break;
+ case 'confirmOutgoing':confirmOutgoing();break;
+ case 'batchDone':if($('#outResult')){reload();finish()}break;
+ case 'selectRemaining':{
+  if(!$('#outResult')||!outgoingRetry||!canOfferBatch())break;
+  const remaining=outgoingRetry.filter(id=>sel.has(id));
+  dismiss();reload();sel=new Set(remaining.filter(id=>albumMedia(find(id))));choosing=sel.size>0;refresh();break;
+ }
  case 'albumSettings':if(picker)flushMemory(picker);closeLayer();Phone.mediaSettings();break;
  case 'pickCopyInstead':if(picker&&!picker.sending&&$('.pickShade')){closePickPanel();action('pickSubmit')}break;
  case 'albumCheck':{
@@ -3291,7 +3381,7 @@ function moreAction(code){
  }
  case 'purge':askPurge();break;
  case 'purgeYes':change('purge');break;
- case 'more':sheet('已选 '+sel.size+' 项',(!privateView?row('quickSelected','Folder','快速整理所选')+(targets().some(id=>albumMedia(find(id)))?row('albumOriginals','AlbumOut','从手机相册移出'):''):'')+row('labelMany','Tag','批量编辑标签')+(album>=0&&targets().every(id=>albums[album].direct.has(id))?row('unfile','Folder','从此收藏夹移除'):'')+row('privacy','Lock',privateView?'移回普通图库':'移入隐私收藏夹')+row('recycle','Trash2','移到回收站'));break;
+ case 'more':sheet('已选 '+sel.size+' 项',batchMenu()+(!privateView?row('quickSelected','Folder','快速整理所选')+(targets().some(id=>albumMedia(find(id)))?row('albumOriginals','AlbumOut','从手机相册移出'):''):'')+row('labelMany','Tag','批量编辑标签')+(album>=0&&targets().every(id=>albums[album].direct.has(id))?row('unfile','Folder','从此收藏夹移除'):'')+row('privacy','Lock',privateView?'移回普通图库':'移入隐私收藏夹')+row('recycle','Trash2','移到回收站'));break;
  case 'unfile':change('remove',albums[album].name);break;
  case 'drop':if(albums[album].children)return tip('请先移出子收藏夹，再删除此收藏夹');sheet('删除收藏夹？','<p>只移除收藏夹，所有原件仍在图库中。</p>'+button('dropYes','删除收藏夹','primary danger'));break;
  case 'dropYes':folderAfter=parentOf(folderPath());change('drop',albums[album].name,[]);break;

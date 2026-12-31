@@ -9,16 +9,16 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 ## 下载安装
 
 > [!WARNING]
-> **1.11.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次尝试「仅留拾光」请用可丢弃的照片。详见[本版变化与测试范围](docs/v1.11.0.md)。
+> **1.12.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次放回或分享请用不含隐私的样片。详见[本版变化与测试范围](docs/v1.12.0.md)。
 >
-> **1.11.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
+> **1.12.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
 
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
-| [1.11.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.11.0) | [下载 1.11.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.11.0/ZeGallery-1.11.0.apk) | 试用「仅留拾光」、拍摄信息核对、权限与备份提醒 |
+| [1.12.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.12.0) | [下载 1.12.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.12.0/ZeGallery-1.12.0.apk) | 批量放回系统相册、批量分享原件。尚未经过安卓真机测试 |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
 
-[1.11.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.11.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
+[1.12.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.12.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
@@ -50,6 +50,15 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 - **视频播放**　支持 0.25 倍速、手势调节进度、长按加速和继续播放。
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「设置 → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。1.9.x 用户可从「＋」进入换机。
+
+### 1.12.0 批量放回和分享
+
+在普通图库或普通收藏夹长按缩略图，勾选文件后点右下角的「更多」。每次最多处理 200 项。
+
+- **放回系统相册**　为照片和视频创建可见副本，保留拾光里的原件和分类。能读到的相同内容会跳过，同名不同内容会另取文件名。中途停止后可只选未完成项重试。
+- **分享原件**　直接选择接收应用，也能混选文档、音频等文件。拾光不会把它们写进系统相册，收藏夹、标签和备注也不会随文件发送。
+
+两种操作都保留原文件里已有的拍摄信息。放回后云相册可能同步副本，分享后接收应用可以保存或压缩文件。[了解可见范围、重试和权限](docs/v1.12.0.md)。
 
 ### 1.11.0 仅留拾光
 

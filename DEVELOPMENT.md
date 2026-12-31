@@ -1,8 +1,22 @@
-# 拾光 1.11.0 开发与测试记录
+# 拾光 1.12.0 开发与测试记录
 
 返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
 
-本版本沿用原包名 app.shiguang.local，versionName 为 1.11.0，versionCode 为 28，可从本地构建 27 升级。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+本版本沿用原包名 app.shiguang.local，versionName 为 1.12.0，versionCode 为 29，可从同签名构建 28 升级。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.12.0 预发布版 · 尚未经过安卓真机测试
+
+### 批量放回与分享
+
+- 普通图库中的选择在页面确认后交给 `Outgoing`。原生层复核目录版本、项目范围、类型、重复编号和 200 项上限。隐私内容与回收站项目都不能加入。两项操作沿用敏感操作验证，准备过程中离开前台会请求停止。图库、备份与换机数据格式保持不变。
+- `MediaAlbum` 按类型和大小筛选当前可读的相册条目，逐字节读取并比较 SHA-256。只跳过匹配结果，同名文件分开保存。位置脱敏、权限不足及媒体索引延迟都可能导致重复。写入时校验拾光原件，独立读回副本并比对后再发布。Android 10 起使用 [MediaStore 的待发布条目和相对目录](https://developer.android.com/training/data-storage/shared/media)。Android 8、9 按需请求旧版写入权限，在目标目录临时写入，核对后改名并请求扫描。取消时保留此前已发布的文件，尝试清理当前未完成的副本。系统强制终止进程时，旧系统上可能留下隐藏的临时文件。
+- 分享前逐项复核原件。通过 [Android 分享面板](https://developer.android.com/training/sharing/send) 发送单项或多项，提供 `EXTRA_STREAM` 和 `ClipData`，排除本应用的接收入口。非导出的 `SharedOriginals` 仅对所选内容发出[临时只读 URI 授权](https://developer.android.com/training/secure-file-sharing)，不在公共目录生成分享副本。每次打开都检查可见性、内容标识和大小。进程仅保留最近 1,000 条随机链接，最长一小时。接收方已打开的文件和已保存的副本无法由此收回。打开面板后不报告发送成功。
+
+### 构建 29 的验证范围
+
+- 2026 年 12 月 31 日运行 `test/run-audit.ps1`，33 次 JVM 运行、17 组浏览器测试全部通过。`OutgoingCheck` 覆盖损坏、重名、读回不一致、清理失败、中断、选择过期及隐私状态变化。`outgoing.cjs` 通过模拟接口检查 4 种屏幕尺寸、深浅色、混选、验证提示、上限、重试和隐私边界。
+- 两个隔离的 Android 8.0 和 15 模拟器从 1.11.0 构建 28 覆盖升级，使用测试文件验证存量图库。Android 8.0 覆盖拒绝权限和重新授权写入，Android 15 覆盖同名不同内容、已有文件跳过、保留拍摄地点的 JPEG 和前后台切换。独立测试应用通过系统分享面板接收并读回文件，核对文件名、类型、大小、SHA-256 与只读权限。最终签名包又分别验证了两项和四项分享。
+- 未验证真实手机、特定品牌相册或云端同步、真实第三方社交应用的压缩与数量限制。本轮未进行双真机迁移。操作步骤和界面见[版本说明](docs/v1.12.0.md)。
 
 ## 1.11.0 仅留拾光
 
