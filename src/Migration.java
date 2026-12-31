@@ -156,7 +156,7 @@ final class Migration implements Closeable {
    done+=offset;
    if(offset<it.size){
     try(RandomAccessFile src=new RandomAccessFile(db.original(it),"r")){
-     if(src.length()!=it.size)throw new Failure("有原件无法读取，请检查旧手机");
+     if(src.length()!=it.size)throw new Failure("有原件无法读取，请在旧手机「数据安全中心」检查原件，再重新扫码");
      src.seek(offset);
      while(offset<it.size){
       check();int len=(int)Math.min(BLOCK,it.size-offset);src.readFully(buffer,0,len);
@@ -168,7 +168,7 @@ final class Migration implements Closeable {
   events.on("sending","等待新手机完成校验",99,count,total);
   // Keep the existing wire format. Allow the receiver time for a full disk pass.
   peer.setSoTimeout((int)Math.min(Integer.MAX_VALUE,600000L+total/4096L+count*20L));
-  ch.expect(OK);events.on("sent","新手机已确认接收，旧手机的原件全部保留。",100,count,total);
+  ch.expect(OK);events.on("sent","新手机已确认接收，旧手机的原件全部保留。统计含隐私收藏，不含回收站。",100,count,total);
  }
  private void hashFile(File f,MessageDigest md)throws IOException{
   try(InputStream in=new FileInputStream(f)){byte[] b=new byte[BLOCK];for(int n;(n=in.read(b))!=-1;){check();md.update(b,0,n);}}
@@ -248,7 +248,7 @@ final class Migration implements Closeable {
     if(!file.delete())throw new Failure("无法清理损坏的迁移缓存，请清理后再试");
     offset=0;
    }
-   if(it.size-offset>db.base.getUsableSpace()-16777216L)throw new Failure("手机可用空间不足");
+   if(it.size-offset>db.base.getUsableSpace()-16777216L)throw new Failure("新手机可用空间不足，请腾出空间后重新扫码续传");
    stage.add(it.hash);
    ch.number(offset);done+=offset;
    if(offset==it.size&&offset>0)continue;
@@ -263,7 +263,7 @@ final class Migration implements Closeable {
     out.getFD().sync();
    }
    if(!Vault.hex(received.digest()).equals(it.hash)){
-    file.delete();throw new Failure("传输内容校验失败，未合并。请重新扫码，若反复失败请检查旧手机原件");
+    file.delete();throw new Failure("传输内容校验失败，未合并。请重新扫码，若反复失败请在旧手机「数据安全中心」检查原件");
    }
   }
   check();events.on("receiving","正在复核原件，随后合并收藏夹",99,count,total);
@@ -277,9 +277,9 @@ final class Migration implements Closeable {
    });
   }catch(InterruptedIOException cancelled){throw cancelled;}
   catch(IOException failed){
-   check();throw new Failure("新手机原件校验或保存失败，未合并收藏夹。请检查剩余空间并重新扫码");
+   check();throw new Failure("新手机原件校验或保存失败，未合并收藏夹。请检查新手机空间，再重新扫码。反复失败时请在旧手机「数据安全中心」检查原件");
   }
   try{ch.send(OK);}catch(Exception ignored){}
-  events.on("received","新增 "+added+" 项，合并 "+(count-added)+" 项。已保留新手机原有的收藏。",100,count,total);
+  events.on("received","新增 "+added+" 项，合并 "+(count-added)+" 项。已保留新手机原有的收藏。统计含隐私收藏，不含回收站，普通图库只显示普通项目。",100,count,total);
  }
 }

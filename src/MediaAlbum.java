@@ -22,6 +22,21 @@ final class MediaAlbum implements Outgoing.Album {
   resolver=this.context.getContentResolver();
   limited=DeviceLibrary.access(context)!=2;
  }
+ static long volumeSpace(){
+  try{return new android.os.StatFs(Environment.getExternalStorageDirectory().getAbsolutePath()).getAvailableBytes();}
+  catch(RuntimeException unavailable){return -1;}
+ }
+ @Override public long freeBytes(){return volumeSpace();}
+ @Override public boolean noSpace(Throwable error){
+  if(Outgoing.Album.super.noSpace(error))return true;
+  for(int depth=0;error!=null&&depth<12;depth++,error=error.getCause()){
+   if(error instanceof android.system.ErrnoException){
+    int errno=((android.system.ErrnoException)error).errno;
+    if(errno==android.system.OsConstants.ENOSPC||errno==android.system.OsConstants.EDQUOT)return true;
+   }
+  }
+  return false;
+ }
  private static Uri collection(boolean video){
   return video?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
  }

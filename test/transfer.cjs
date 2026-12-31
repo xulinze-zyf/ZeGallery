@@ -154,15 +154,36 @@ try{
  if(!await p.locator('#pin').isVisible())problems.push('no way to re-pair after expiry');
  if(await p.locator('#library .item').count())problems.push('old phone listing remained after expiry');
  assert.deepEqual(problems,[]);
- await p.fill('#pin',s.code);await p.click('#pair button');await p.waitForSelector('#workspace');
- assert.equal(await p.locator('#queue button').count(),2);
+ await p.fill('#pin',s.code+'9');
+ assert.equal(await p.locator('#pin').evaluate(node=>node.checkValidity()),false,'never truncate extra digits');
+ await p.fill('#pin',s.code.slice(0,4)+' '+s.code.slice(4));
+ assert.equal(await p.inputValue('#pin'),s.code);
+ await p.click('#pair button');await p.waitForSelector('#workspace');
+ assert.equal(await p.locator('#queue .item button').count(),2);
+ assert.match(await p.innerText('#retryAll'),/失败项（2）/);
+ assert.deepEqual(await p.evaluate(()=>[chunkTimeout(1,false),chunkTimeout(0,true),chunkTimeout(1e11,true)]),[60000,180000,600000]);
  const current=async()=>JSON.parse(await read('data')).items;
  assert(!(await current()).some(it=>it.name.startsWith('after-')),'automatic transfer to a new session');
- await p.locator('#queue button').first().click();await p.waitForFunction(()=>!busy);
+ await p.click('#retryAll');assert.equal(await p.locator('#retryReview li').count(),2);
+ assert.match(await p.innerText('#retryReview'),/连接已更换/);await p.click('#cancelRetry');
+ assert(!(await current()).some(it=>it.name.startsWith('after-')),'cancelled retry sent files');
+ await p.locator('#queue .item button').first().click();
+ assert.equal(await p.locator('#retryReview li').count(),1);
+ assert(!(await current()).some(it=>it.name.startsWith('after-')),'individual retry skipped device confirmation');
+ await p.click('#approveRetry');await p.waitForFunction(()=>!busy);
  const completed=await current();
  assert.deepEqual(completed.filter(it=>it.name.startsWith('after-')).map(it=>it.name),['after-one.txt']);
  assert.equal(completed.filter(it=>['entry-source.txt','plain-source.txt'].includes(it.name)).length,2);
  console.log('Mixed drop, expired queue pause, fresh pairing and explicit single-file retry passed.');
+ await p.click('#retryAll');
+ assert.equal(await p.locator('#retryReview li').count(),1);
+ assert.match(await p.innerText('#retryReview'),/after-two\.txt/);
+ assert.doesNotMatch(await p.innerText('#retryReview'),/after-one\.txt/);
+ await p.click('#approveRetry');await p.waitForFunction(()=>!busy);
+ assert.equal((await current()).filter(it=>it.name.startsWith('after-')).length,2);
+ assert.equal(await p.locator('#queue .item button').count(),0);
+ assert(await p.locator('#retryAll').isHidden());
+ console.log('Grouped PIN, final sync deadlines and explicit retry of failed items only passed.');
  const pending=await p.evaluate(async()=>Promise.all(['pending001','pending002'].map(async uid=>{
   const r=await fetch('/part?'+new URLSearchParams({uid,name:uid+'.txt',total:16,start:0}),{
    method:'POST',headers:{'X-Shiguang':'1'},body:'some'

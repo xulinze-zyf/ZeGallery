@@ -32,6 +32,14 @@ progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#1468e5
 #folderForm input{width:60%}
 .tagline{margin:14px 0 0}.tagline label{min-width:45px}.tagline input{flex:1;min-width:120px}.tagline button{border:0;color:#1a69da;padding-inline:10px}
 @media(max-width:550px){section{padding:13px}main{margin-top:14px}nav{padding:13px;font-size:13px}#zone p{font-size:13px}.row{gap:5px}#zone{padding:20px 7px}button,input,select{padding:9px 10px}.item{gap:8px}}
+#retryAll{margin:12px 0 0;color:#145dcc}
+#retryReview{margin:14px 0;padding:15px;background:#f3f7ff;color:#1a355e;border-radius:15px}
+#retryReview h3{margin:0 0 8px;font-size:16px}
+#retryReview p{line-height:1.6;font-size:14px}
+#retryReview ol{max-height:220px;overflow:auto;padding-left:26px;overflow-wrap:anywhere}
+#retryReview li{margin:6px 0}
+#retryReview button{margin:6px 8px 0 0}
+#retryAll[disabled]{opacity:.6;cursor:default}
 </style>
 <nav><svg xmlns="http://www.w3.org/2000/svg" class="logo" width="40" height="40" aria-hidden="true" viewBox="0 0 120 120">
   <rect width="120" height="120" rx="28" fill="#101C24"/>
@@ -42,7 +50,7 @@ progress{width:100%;height:6px;display:block;margin-top:6px;accent-color:#1468e5
 </svg><strong>拾光</strong><span>电脑直传</span><div id="state">等待配对</div></nav>
 <main>
 <form id="pair"><h1>连接你的手机</h1><p>输入手机「电脑直传」页的 8 位配对码</p>
-<input required id="pin" aria-label="配对码" inputmode="numeric" autocomplete="off" pattern="[0-9]{8}" maxlength="8" placeholder="00000000">
+<input required id="pin" aria-label="配对码" inputmode="numeric" autocomplete="off" pattern="[0-9]{8}" placeholder="0000 0000" title="请输入 8 位数字，可带空格">
 <button class="blue" id="connect">连接手机</button><div id="message" role="status"></div>
 <small>请保持手机停留在直传页。仅在可信的局域网中使用，此连接未加密。</small></form>
 <div id="workspace" hidden>
@@ -66,6 +74,15 @@ if (typeof URL.createObjectURL === 'function') {
 }
 function el(tag,t,cls){const e=document.createElement(tag);if(t!=null)e.textContent=t;if(cls)e.className=cls;return e}
 let session=0,connecting=false,readPending=false;
+// Normalize spacing before validating. Never truncate a ninth digit into a valid code.
+function normalizePin(){
+ const pin=$('pin'),mark=pin.selectionStart,raw=pin.value;
+ if(!/\s/.test(raw))return;
+ pin.value=raw.replace(/\s/g,'');
+ const cursor=raw.slice(0,mark).replace(/\s/g,'').length;
+ pin.setSelectionRange(cursor,cursor);
+}
+$('pin').addEventListener('input',normalizePin);
 function setConnectState(){
  $('connect').disabled=connecting;
  $('pin').disabled=connecting||readPending;
@@ -73,7 +90,7 @@ function setConnectState(){
 }
 function expired(){
  if($('workspace').hidden)return;
- session++;loadSeq++;folderRevision++;pendingFolder=null;
+ closeRetry();session++;loadSeq++;folderRevision++;pendingFolder=null;
  items=[];share=false;pcQuery='';pcPage=0;$('library').textContent='';$('folders').textContent='';
  $('access').textContent='';$('workspace').hidden=true;$('pair').hidden=false;
  $('state').textContent='需重新配对';$('state').className='';
@@ -82,13 +99,13 @@ function expired(){
  $('message').textContent='直传已过期，请核对手机上的地址并重新配对。未发完的文件需要手动重试。';
  $('pin').value='';$('pin').focus();
 }
-const request=async(path,body=null,headers={})=>{
- const current=session,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),60000);
+const request=async(path,body=null,headers={},timeout=60000)=>{
+ const current=session,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),timeout);
  let resp,result;
  try{
   resp=await fetch(path,{cache:'no-store',method:body===null?'GET':'POST',body,headers:{'X-Shiguang':'1',...headers},signal:ac.signal});
   result=await resp.json();
- }catch(e){throw Error('连接中断，请保持手机直传页面开启，再点重试')}
+ }catch(e){throw Error(timeout>60000&&ac.signal.aborted?'等待保存超时，请先核对手机图库，再决定是否重试':'连接中断，请保持手机直传页面开启，再点重试')}
  finally{clearTimeout(tm)}
  if(current!==session)throw Error('直传连接已变化，请重新核对');
  if(!resp.ok){
@@ -131,7 +148,7 @@ $('pair').onsubmit=async e=>{
    $('pin').value='';readPending=true;
   }
   await load();readPending=false;
-  if(failed)$('hint').textContent='请核对文件及原来的保存位置，点击对应的「重试」继续发送。';
+  if(failed)$('hint').textContent='请核对手机和保存位置，可重试全部失败项，也可逐项重试。';
  }catch(err){
   if(err.status===403)readPending=false;
   $('message').textContent=readPending?'暂时无法读取手机图库，请保持手机直传页面开启，点「重试连接」。':err.message;
@@ -196,11 +213,55 @@ function render(){
 $('folders').onchange=()=>{folderRevision++;pendingFolder=null;render()};
 $('clearTags').onclick=()=>{$('tags').value='';$('tags').focus()};
 let busy=false,jobs=[],success=0,failed=0,amount=0;
-const title=el('h2');function stats(){title.textContent='发送完成 '+success+' / '+amount+(failed?'　失败 '+failed:'')}
+const title=el('h2'),retryAll=el('button'),review=el('div'),failedJobs=new Set();
+let retryPlan=null;
+retryAll.id='retryAll';retryAll.hidden=review.hidden=true;review.id='retryReview';
+function closeRetry(){
+ review.hidden=true;review.textContent='';retryPlan=null;
+}
+function stats(){
+ title.textContent='发送完成 '+success+' / '+amount+(failed?'　失败 '+failed:'');
+ retryAll.hidden=!failed;retryAll.disabled=busy||!!retryPlan;
+ retryAll.textContent='重试全部失败项（'+failed+'）';
+}
+function retryJobs(list){
+ if($('workspace').hidden||list.some(job=>!failedJobs.has(job)))return;
+ for(const job of list){
+  if(job.session!==session){job.session=session;job.start=0;job.progress.value=0}
+  job.retry.remove();job.retry=null;failedJobs.delete(job);failed--;
+  job.status.textContent='等待重试';
+ }
+ jobs=list.concat(jobs);closeRetry();stats();pump();
+}
+function reviewRetry(list){
+ if(!list.length||busy||$('workspace').hidden||retryPlan)return;
+ const plan=retryPlan={session,list};review.textContent='';review.hidden=false;
+ review.append(el('h3','确认重试 '+list.length+' 项'),el('p',
+  (list.some(job=>job.session!==session)?'连接已更换，将从头重传。':'')+
+  '请核对当前手机上的直传地址与本页一致。保留下面的原保存位置和标签，不使用上方的新选择。'));
+ const entries=el('ol');
+ for(const job of list){
+  const line=el('li');line.append(el('bdi',job.file.name),el('small',' → '+(job.folder||'全部图库')+(job.tags?' · '+job.tags:'')));
+  entries.append(line);
+ }
+ const send=el('button','确认手机和位置，开始重试','blue'),cancel=el('button','取消');
+ send.id='approveRetry';send.onclick=()=>{
+  if(plan!==retryPlan||plan.session!==session||busy||$('workspace').hidden)return;
+  retryJobs(plan.list);
+ };
+ cancel.id='cancelRetry';cancel.onclick=()=>{closeRetry();stats()};
+ review.append(entries,send,cancel);stats();review.scrollIntoView({block:'nearest'});
+}
+retryAll.onclick=()=>reviewRetry([...failedJobs]);
+function chunkTimeout(total,last){
+ // Large final chunks also wait for the phone to sync and index the original.
+ return last?Math.min(600000,180000+Math.ceil(total/1048576)*80):60000;
+}
 function add(entries,folderChoice=$('folders').value,tags=$('tags').value.trim()){
  if(!entries.length)return;
  if(tags.split(/[,，、;；\s#＃]+/).some(t=>t.length>48)){warn(Error('单个标签不能超过 48 个字符，请修改后重新选择文件。'));return}
- if(!$('queue').childElementCount)$('queue').append(title);
+ closeRetry();
+ if(!$('queue').childElementCount)$('queue').append(title,retryAll,review);
  for(const {file,rel} of entries){
   const folder=[folderChoice,rel].filter(Boolean).join('/');
   const uid=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
@@ -212,7 +273,7 @@ function add(entries,folderChoice=$('folders').value,tags=$('tags').value.trim()
  stats();pump()
 }
 async function pump(){
- if(busy)return;busy=true;
+ if(busy)return;busy=true;stats();
  while(jobs.length){
   const job=jobs.shift();const {file,folder,uid,progress,row,status}=job;
   try{
@@ -223,23 +284,26 @@ async function pump(){
     const end=Math.min(file.size,job.start+2097152);
     const params=new URLSearchParams({uid,folder,tags:job.tags,name:file.name,total:file.size,start:job.start});
     let j;
-    try{j=await request('/part?'+params,file.slice(job.start,end));retries=0}
+    const last=end===file.size;
+    if(last)status.textContent='等待手机校验保存…';
+    try{j=await request('/part?'+params,file.slice(job.start,end),{},chunkTimeout(file.size,last));retries=0}
     catch(e){if(job.session!==session||e.status>=400&&e.status<500||++retries>2)throw e;status.textContent='重新连接';await new Promise(r=>setTimeout(r,700*retries));continue}
     job.start=j.next;progress.value=file.size?job.start/file.size:1;
     if(j.done){success++;status.textContent=j.duplicate?'已去重':'已保存';status.className='good';break}
    }
   }catch(e){
-   failed++;status.textContent='失败';const retry=el('button','重试');
+   failed++;failedJobs.add(job);status.textContent='失败';
+   const retry=job.retry=el('button','重试');
    retry.onclick=()=>{
-    if($('workspace').hidden)return;
-    if(job.session!==session){job.session=session;job.start=0;progress.value=0}
-    retry.remove();failed--;jobs.unshift(job);stats();pump();
+    if($('workspace').hidden||retryPlan)return;
+    if(job.session!==session)return reviewRetry([job]);
+    retryJobs([job]);
    };
    row.append(retry);warn(e);
   }
   stats();
  }
- busy=false;
+ busy=false;stats();
  if(!$('workspace').hidden)try{await load()}catch(e){warn(e)}
 }
 function fromFiles(files){add(Array.from(files,file=>({file,rel:(file.webkitRelativePath||'').split('/').slice(0,-1).join('/')})))}

@@ -213,10 +213,18 @@ final class OriginalReview {
   awaitingChoice=true;
   text(body,summary+"\n已核对 "+n+" 项，内容一致且拾光副本可打开。"+skipped(),16);
   targets(body,plan.matches);
-  text(body,"移到系统回收站后，「最近删除」仍可查看。云同步可能影响其他设备，其他副本请另查。",14);
+  text(body,"拾光内：普通图库照常可见、可分类，不会加锁。",14);
+  text(body,"手机相册：移到系统回收站后，「最近删除」仍可查看。云同步可能影响其他设备，其他副本请另查。",14);
   text(body,"卸载拾光或清除数据会丢失本机副本。"+backup.get(),14);
   button(body,"移到系统回收站",()->verify(false));
-  button(body,"永久删除相册原图…",()->confirmErase(n)).setTextColor(dark?0xffffa89e:0xffa52c2c);
+  Button more=button(body,"更多处理方式",()->{});
+  Button erase=button(body,"永久删除相册原图…",()->confirmErase(n));
+  erase.setTextColor(dark?0xffffa89e:0xffa52c2c);erase.setVisibility(View.GONE);
+  more.setOnClickListener(v->{
+   if(!ready()||submitted)return;
+   more.setVisibility(View.GONE);erase.setVisibility(View.VISIBLE);
+   erase.announceForAccessibility("永久删除相册原图，无法撤销，请先确认有可用备份");
+  });
   if(DeviceLibrary.access(host)!=2)button(body,"去设置检查相册权限",this::settings);
   show(panel("从手机相册移出 "+n+" 项？").setView(scroll(body)).setNegativeButton("保留原图",(d,b)->close()));
  }
@@ -267,7 +275,7 @@ final class OriginalReview {
     checkingResult=false;
     info(clear?"已从本机相册移出":"请核对手机相册",
       "系统已受理 "+plan.matches.size()+" 项"+(permanent?"永久删除请求。":"回收请求。「最近删除」中仍可查看或恢复。")+
-    why+"\n\n分类不变。需要放回时，在图库中勾选文件，点「更多操作」→「放回系统相册」。其他副本、云端和同步设备请另行检查。");
+    why+"\n\n分类不变。需要放回时，在大图点「分享」或多选后点「更多」，再点「放回系统相册」。其他副本、云端和同步设备请另行检查。");
    });
   });
  }

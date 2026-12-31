@@ -19,6 +19,7 @@ public final class OutgoingCheck {
   Map<String,byte[]> saved=new LinkedHashMap<>();
   int started,closed,discarded;
   int fail=-1,corrupt=-1,block=-1,cleanup=-1;
+  String writeFailure="item unavailable";
   boolean denied;
   Call afterRead;
   public Set<String> existing(List<Vault.Item> rows,Vault.ArchiveJob job)throws IOException{
@@ -29,7 +30,7 @@ public final class OutgoingCheck {
    return new Outgoing.Pending(){
     ByteArrayOutputStream out=new ByteArrayOutputStream();boolean publicFile;
     public OutputStream write()throws IOException{
-     if(item.id==fail)throw new IOException("no space");
+     if(item.id==fail)throw new IOException(writeFailure);
      return out;
     }
     public InputStream read()throws IOException{

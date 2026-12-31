@@ -979,7 +979,12 @@ final class Vault {
   }
  }
  // Hash large videos off the gallery lock. Recheck scope before publishing the recovered items.
- private void restore(int[] ids,Boolean hidden)throws IOException{
+ private void restore(int[] ids,Boolean hidden)throws IOException{restore(ids,hidden,null);}
+ void undoTrash(int[] ids,boolean hidden,String revision)throws IOException{
+  if(ids==null||ids.length==0||!state.revision.equals(revision))throw new IOException("图库已变化，请到回收站恢复");
+  restore(ids,hidden,revision);
+ }
+ private void restore(int[] ids,Boolean hidden,String expected)throws IOException{
   List<Item> good=new ArrayList<>();
   for(int id:ids){
    Item item=item(id);
@@ -988,6 +993,7 @@ final class Vault {
    catch(IOException unreadable){/* Keep this entry available for repair. */}
   }
   if(!good.isEmpty())synchronized(this){
+   if(expected!=null&&!state.revision.equals(expected))throw new IOException("图库已变化，请到回收站恢复");
    Index x=edit();
    for(Item prior:good){
     Item live=x.items.get(prior.id);
@@ -1006,6 +1012,24 @@ final class Vault {
  void updateScoped(String op,String name,int[] ids,boolean hidden)throws IOException{
   if(op.equals("restore"))restore(ids,hidden);
   else synchronized(this){checkScope(ids,hidden);updateIndex(op,name,ids);}
+ }
+ // A multi-album edit is one transaction. A mixed checkbox left alone makes
+ // no change, including to memberships not shown in the filtered list.
+ synchronized void memberships(int[] ids,String expected,List<String> add,List<String> remove)throws IOException{
+  String retry="收藏夹或图库已变化，请重新选择";
+  if(!state.revision.equals(expected)||ids==null||ids.length==0||add.isEmpty()&&remove.isEmpty())throw new IOException(retry);
+  Set<String> folders=new HashSet<>();
+  for(List<String> change:Arrays.asList(add,remove))for(String key:change){
+   if(key==null||key.isEmpty()||!state.folders.contains(key)||!folders.add(key))throw new IOException(retry);
+  }
+  Set<Integer> unique=new HashSet<>();Index x=edit();boolean changed=false;
+  for(int id:ids){
+   Item item=state.items.get(id);
+   if(item==null||item.trash||item.hidden||!unique.add(id))throw new IOException(retry);
+   if(item.albums.containsAll(add)&&Collections.disjoint(item.albums,remove))continue;
+   Item row=writable(x,item);row.albums.removeAll(remove);row.albums.addAll(add);changed=true;
+  }
+  if(changed)save(x);
  }
  private synchronized void updateIndex(String op,String name,int[] ids)throws IOException{
   String f=folder(name);
@@ -1285,6 +1309,7 @@ final class Vault {
  }
  static final class RestoreReport {
   int added,updated,recovered,repaired,liked,labels,notes,assigned,dated,unchanged,folders;
+  int ordinaryAdded,ordinaryUpdated;
   boolean layout;
   final List<Integer> examples=new ArrayList<>();
   boolean changed(){return added!=0||updated!=0||layout||folders!=0;}
@@ -1303,10 +1328,12 @@ final class Vault {
     if(old.albums.size()!=now.albums.size())assigned++;
     if(old.takenDay!=now.takenDay)dated++;
    }
+   if(!now.hidden&&!now.trash){if(old==null)ordinaryAdded++;else ordinaryUpdated++;}
    if(!now.hidden&&examples.size()<10)examples.add(now.id);
   }
   String json(){
    return "{\"added\":"+added+",\"updated\":"+updated+",\"unchanged\":"+unchanged+
+    ",\"ordinaryAdded\":"+ordinaryAdded+",\"ordinaryUpdated\":"+ordinaryUpdated+
     ",\"recovered\":"+recovered+",\"repaired\":"+repaired+",\"liked\":"+liked+",\"labels\":"+labels+
     ",\"notes\":"+notes+",\"assigned\":"+assigned+",\"dated\":"+dated+",\"folders\":"+folders+
     ",\"layout\":"+layout+",\"examples\":"+examples+"}";
@@ -1337,7 +1364,8 @@ final class Vault {
     throw new IOException("原件校验失败，请勿使用此次导出的文件");
   }
  }
- // Reports contain only ordinary item IDs for on-screen diagnostics, never private names.
+ // Full-library reports never expose private IDs. Private reports have a separate
+ // in-memory page of issue codes available only to the unlocked private activity.
  interface Progress {void update(int checked,int total);}
  static final class Report {
   final String revision;
@@ -1346,8 +1374,24 @@ final class Vault {
   int missing,damaged,unreadable;
   long bytes;
   String archive="";
-  Report(Index snapshot){revision=snapshot.revision;total=snapshot.items.size();}
-  void issue(Item item){if(!item.hidden&&issues.size()<10)issues.add(item.id);}
+  final List<String> privateDetails;
+  Report(Index snapshot){this(snapshot,false);}
+  Report(Index snapshot,boolean privateOnly){
+   revision=snapshot.revision;
+   privateDetails=privateOnly?new ArrayList<>():null;
+   if(privateOnly){
+    int count=0;for(Item item:snapshot.items.values())if(item.hidden)count++;
+    total=count;
+   }else total=snapshot.items.size();
+  }
+  void issue(Item item,int kind){
+   if(privateDetails!=null){if(item.hidden)privateDetails.add("["+item.id+","+kind+"]");}
+   else if(!item.hidden&&issues.size()<10)issues.add(item.id);
+  }
+  String privatePage(int start){
+   if(privateDetails==null||start<0||start>=privateDetails.size())return "[]";
+   return privateDetails.subList(start,start+Math.min(30,privateDetails.size()-start)).toString();
+  }
   int problems(){return missing+damaged+unreadable;}
  }
  String revision(){return state.revision;}
@@ -1355,26 +1399,34 @@ final class Vault {
   if(!active.getAsBoolean())throw new InterruptedIOException("已取消检查");
  }
  Report audit(boolean authorized,BooleanSupplier active,Progress progress)throws IOException{
+  return auditScope(authorized,false,active,progress);
+ }
+ Report auditPrivate(boolean authorized,BooleanSupplier active,Progress progress)throws IOException{
+  if(!authorized)throw new IOException("请先验证身份");
+  return auditScope(true,true,active,progress);
+ }
+ private Report auditScope(boolean authorized,boolean privateOnly,BooleanSupplier active,Progress progress)throws IOException{
   Index snapshot;
   synchronized(this){
    if(!authorized&&hasPrivate())throw new IOException("请先验证身份");
    snapshot=state;
   }
   // Every edit publishes a new Index. Hashing long videos need not block readers.
-  Report report=new Report(snapshot);
+  Report report=new Report(snapshot,privateOnly);
   byte[] block=new byte[131072];
   int checked=0;progress.update(0,report.total);
   for(Item item:snapshot.items.values()){
+   if(privateOnly&&!item.hidden)continue;
    checkActive(active);
    File file=original(item);
    try{
-    if(!file.isFile()){report.missing++;report.issue(item);}
+    if(!file.isFile()){report.missing++;report.issue(item,0);}
     else try(InputStream in=new FileInputStream(file)){
      if(file.length()!=item.size||!matches(in,item.hash,item.size,active,block)){
-      report.damaged++;report.issue(item);
+      report.damaged++;report.issue(item,1);
      }else report.bytes+=item.size;
     }
-   }catch(IOException|SecurityException ex){report.unreadable++;report.issue(item);}
+   }catch(IOException|SecurityException ex){report.unreadable++;report.issue(item,2);}
    checkActive(active);
    progress.update(++checked,report.total);
   }

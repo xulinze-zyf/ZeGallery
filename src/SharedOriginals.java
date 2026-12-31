@@ -18,6 +18,7 @@ import java.util.*;
  * stays in this process and is never written to the gallery or a public dir.
  */
 public final class SharedOriginals extends ContentProvider {
+ static final int CHOOSER_REQUEST=53;
  static final String AUTHORITY="app.shiguang.local.shared";
  private static final int LIMIT=Outgoing.LIMIT*5;
  private static final long LIFETIME=60L*60*1000;
@@ -76,7 +77,7 @@ public final class SharedOriginals extends ContentProvider {
    while(links.size()+batch.size()>LIMIT&&keys.hasNext()){keys.next();keys.remove();}
    links.putAll(batch);
   }
-  try{host.startActivity(chooser);}
+  try{host.startActivityForResult(chooser,CHOOSER_REQUEST);}
   catch(RuntimeException failed){
    synchronized(SharedOriginals.class){links.keySet().removeAll(batch.keySet());}
    throw failed;

@@ -82,6 +82,16 @@ final class Outgoing {
   return match;
  }
  interface Album {
+  // A negative value means the provider cannot give a reliable estimate.
+  default long freeBytes(){return -1;}
+  default boolean noSpace(Throwable error){
+   for(int depth=0;error!=null&&depth<12;depth++,error=error.getCause()){
+    String msg=String.valueOf(error.getMessage()).toLowerCase(Locale.ROOT);
+    if(msg.equals("no space")||msg.contains("enospc")||msg.contains("edquot")||msg.contains("no space left on device")||
+       msg.contains("disk quota exceeded")||msg.contains("空间不足"))return true;
+   }
+   return false;
+  }
   Set<String> existing(List<Vault.Item> items,Vault.ArchiveJob job)throws IOException;
   Pending start(Vault.Item item,String name)throws IOException;
  }
@@ -95,10 +105,12 @@ final class Outgoing {
  static final class Result {
   final List<Integer> remaining=new ArrayList<>();
   int saved,photos,existing,failed;
-  boolean stopped,changed,limited,cleanup;
+  boolean stopped,changed,limited,cleanup,shortSpace;
+  long required,available=-1;
   String json(){
    return "{\"saved\":"+saved+",\"photos\":"+photos+",\"existing\":"+existing+",\"failed\":"+failed+
     ",\"stopped\":"+stopped+",\"changed\":"+changed+",\"limited\":"+limited+
+    ",\"shortSpace\":"+shortSpace+",\"required\":"+required+",\"available\":"+available+
     ",\"cleanup\":"+cleanup+",\"remaining\":"+remaining+"}";
   }
  }
@@ -144,6 +156,14 @@ final class Outgoing {
   Set<String> existing=Collections.emptySet();
   try{job.check();check();existing=album.existing(items,job);}
   catch(IOException|RuntimeException failed){result.limited=true;}
+  // Only verified existing originals can reduce the cost. Reserve no public rows
+  // before checking whether this group fits in the destination volume.
+  for(Vault.Item item:items)if(!existing.contains(item.hash)){
+   long bytes=Math.max(0,item.size);
+   result.required+=Math.min(Long.MAX_VALUE-result.required,bytes);
+  }
+  result.available=album.freeBytes();
+  result.shortSpace=result.available>=0&&result.required>result.available;
   Set<String> used=new HashSet<>();
   for(int k=0;k<items.size();k++){
    Vault.Item item=items.get(k);
@@ -152,10 +172,18 @@ final class Outgoing {
     for(int j=k;j<items.size();j++)result.remaining.add(items.get(j).id);
     break;
    }
+   if(result.shortSpace){
+    if(existing.contains(item.hash))result.existing++;else result.remaining.add(item.id);
+    continue;
+   }
    Pending target=null;
    try{
     job.check();check();
     if(existing.contains(item.hash)){result.existing++;continue;}
+    long free=album.freeBytes();
+    if(free>=0&&free<item.size){
+     result.shortSpace=true;result.available=free;result.remaining.add(item.id);continue;
+    }
     File file=vault.original(item);
     if(!file.isFile()||file.length()!=item.size||item.size<=0)throw new IOException("找不到完整的原件");
     try(InputStream src=new FileInputStream(file)){
@@ -176,6 +204,7 @@ final class Outgoing {
     result.remaining.add(item.id);
     if(!job.active())result.stopped=true;
     else if(!vault.revision().equals(revision))result.changed=true;
+    else if(album.noSpace(error)){result.shortSpace=true;result.available=album.freeBytes();}
     else result.failed++;
    }finally{
     if(target!=null)try{target.close();}catch(IOException|RuntimeException failed){result.cleanup=true;}

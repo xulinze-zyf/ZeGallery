@@ -112,8 +112,15 @@ const {chromium}=require('playwright'),fs=require('fs'),path=require('path'),ass
   await tap('#unlock');await tap('#more');await tap('#loop');assert(await evalp(()=>clip.loop));
   await tap('#toggle');await tap('#fit');
   assert(await evalp(()=>frameNow[0]>3&&Math.abs(frameNow[1]-1)<.005));
+  assert(await evalp(()=>canPan()&&$('hud').textContent.includes('进度条')));
+  await tap('#more');assert(await evalp(()=>$('panel').textContent.includes('当前画面超出屏幕')));
+  await evalp(()=>back());assert(await evalp(()=>mode==='fill'&&$('shade').hidden));
   await drag(100,400,290,399);assert(await evalp(()=>frameNow[2]>.3));
   await tap('#fit');assert(await evalp(()=>Math.abs(frameNow[0]-1)<.005&&frameNow[1]<.3&&frameNow[2]===0));
+  await tap('#fit');await evalp(()=>back());assert(await evalp(()=>mode==='fit'&&!canPan()));
+  await evalp(()=>{window.saveVideo=[videoW,videoH];videoSize(innerWidth,innerHeight);fit('fill')});
+  assert(await evalp(()=>!canPan()&&!$('hud').textContent.includes('可拖动画面')));
+  await evalp(()=>{fit('fit');videoSize(...saveVideo)});
   await touch('touchStart',[[155,350],[235,350]]);
   await touch('touchMove',[[85,350],[305,350]]);
   await end();assert(await evalp(()=>zoom>2.5&&zoom<2.9&&mode==='manual'));

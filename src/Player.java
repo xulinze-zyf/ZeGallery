@@ -282,6 +282,11 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
   state();
  }
  public final class Bridge {
+  @JavascriptInterface public boolean takeGestureTip(){
+   SharedPreferences settings=getSharedPreferences("playerTips",MODE_PRIVATE);
+   if(settings.getBoolean("gestures",false))return false;
+   settings.edit().putBoolean("gestures",true).apply();return true;
+  }
   @JavascriptInterface public void ready(){
    ui.post(()->{
     if(controls==null||isFinishing())return;
@@ -301,9 +306,12 @@ public final class Player extends Activity implements TextureView.SurfaceTexture
     float w=picture.getWidth(),h=picture.getHeight();if(w<=0||h<=0)return;
     float a=Playback.clamp(sx,.001f,64f),b=Playback.clamp(sy,.001f,64f);
     float dx=Math.max(0,(a-1)/2),dy=Math.max(0,(b-1)/2);
-    Matrix m=new Matrix();m.setScale(a,b,w/2,h/2);
-    m.postTranslate(w*Playback.clamp(px,-dx,dx),h*Playback.clamp(py,-dy,dy));
-    picture.setTransform(m);picture.setAlpha(1f);
+    // Transform the composited view. A texture transform alone can stay
+    // pending until the decoder emits another frame, including after pause/EOF.
+    picture.setScaleX(a);picture.setScaleY(b);
+    picture.setTranslationX(w*Playback.clamp(px,-dx,dx));
+    picture.setTranslationY(h*Playback.clamp(py,-dy,dy));
+    picture.setAlpha(1f);
    });
   }
  }

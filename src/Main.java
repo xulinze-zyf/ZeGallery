@@ -282,6 +282,7 @@ public class Main extends Activity {
  private boolean pageReady;
  private volatile int inspectionId;
  private boolean inspecting,showingReport;
+ private volatile Vault.Report privateReport;
  // The result may arrive after process recreation, before the WebView is
  // ready, or while the lock screen is covering the gallery.
  private void deliverResult(){
@@ -299,12 +300,13 @@ public class Main extends Activity {
   Runnable action=pendingResult;pendingResult=null;action.run();
  }
  private void stopInspection(){
-  inspectionId++;
+  inspectionId++;privateReport=null;
   if(inspecting)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   inspecting=false;showingReport=false;guardWindow();
  }
  private void startInspection(Uri archive,boolean authorized){
-  if(!alive||guarded||privateView||!active||inspecting)return;
+  if(!alive||guarded||!active||inspecting||privateView&&(!authorized||archive!=null||!resumed))return;
+  privateReport=null;
   final int token=++inspectionId;
   final boolean backup=archive!=null;
   inspecting=true;guardWindow();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -329,7 +331,7 @@ public class Main extends Activity {
       if(source==null)throw new IOException("无法读取备份");
       result=Vault.verifyBackup(source,activeCheck,progress);
      }
-    }else result=vault.audit(authorized,activeCheck,progress);
+    }else result=privateView?vault.auditPrivate(authorized,activeCheck,progress):vault.audit(authorized,activeCheck,progress);
     ui.post(()->finishInspection(token,backup,result,""));
    }catch(Exception|OutOfMemoryError failure){
     String detail=inspectionFailure(backup,failure);
@@ -353,6 +355,16 @@ public class Main extends Activity {
   if(token!=inspectionId||!alive||!inspecting)return;
   inspecting=false;showingReport=true;
   getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+  // Private details are never passed to the ordinary WebView or written to
+  // shared preferences. Leaving the activity invalidates the entire report.
+  if(privateView){
+   if(!active||!resumed||guarded){stopInspection();post("inspectionAway()");return;}
+   privateReport=result;
+   if(result==null)post("inspectionDone(null,"+Vault.quote(detail)+")");
+   else post("inspectionDone({privateOnly:true,total:"+result.total+",bytes:"+result.bytes+
+     ",missing:"+result.missing+",damaged:"+result.damaged+",unreadable:"+result.unreadable+"})");
+   return;
+  }
   boolean latest=false;
   long time=System.currentTimeMillis();
   SharedPreferences.Editor edit=prefs.edit();
@@ -759,10 +771,21 @@ public class Main extends Activity {
     ",\"current\":"+key.equals(prefs.getString("checkedRevision",""))+",\"bad\":"+prefs.getBoolean("hasIssues",false)+"}";
   }
   @JavascriptInterface public void inspect(boolean backup){safely(()->{
-   if(privateView||!active||inspecting)return;
+   if(!active||inspecting||guarded)return;
+   if(privateView){if(!backup&&resumed)startInspection(null,true);return;}
    if(backup)selectBackup(true);
    else if(vault.hasPrivate())challenge("检查全部原件，含隐私收藏和回收站",()->startInspection(null,true),()->toast("已取消检查"));
    else startInspection(null,false);
+  });}
+  @JavascriptInterface public String privateProblems(int start){
+   Vault.Report report=privateReport;
+   if(!privateView||!active||guarded||report==null||!vault.revision().equals(report.revision))return "[]";
+   return report.privatePage(start);
+  }
+  @JavascriptInterface public void privateRecovery(){safely(()->{
+   if(privateView&&active&&resumed&&!inspecting){
+    stopInspection();setResult(RESULT_OK);finish();
+   }
   });}
   @JavascriptInterface public void endInspection(){ui.post(()->{if(alive)stopInspection();});}
   @JavascriptInterface public void cancelOperation(){safely(()->{
@@ -889,10 +912,30 @@ public class Main extends Activity {
     }
    });
   }
+  private int[] selectedIds(String json)throws JSONException{
+   JSONArray array=new JSONArray(json);int[] ids=new int[array.length()];
+   for(int i=0;i<ids.length;i++)ids[i]=array.getInt(i);
+   return ids;
+  }
+  private List<String> selectedAlbums(String json)throws JSONException{
+   JSONArray array=new JSONArray(json);List<String> result=new ArrayList<>();
+   for(int i=0;i<array.length();i++)result.add(array.getString(i));
+   return result;
+  }
+  @JavascriptInterface public void memberships(String keys,String add,String remove,String revision){
+   if(privateView||!active||guarded){post("complete('请返回普通图库重试',true)");return;}
+   runJob(()->{
+    vault.memberships(selectedIds(keys),revision,selectedAlbums(add),selectedAlbums(remove));
+    done("已更新收藏夹，原件保留");
+   });
+  }
+  @JavascriptInterface public void undoTrash(String keys,String revision){
+   if(guarded||!active){post("complete('请到回收站恢复',true)");return;}
+   runJob(()->{vault.undoTrash(selectedIds(keys),privateView,revision);done("已撤销，原件已恢复");});
+  }
   @JavascriptInterface public void update(String op,String name,String json){
    runJob(()->{
-    JSONArray array=new JSONArray(json);int[] ids=new int[array.length()];
-    for(int i=0;i<ids.length;i++)ids[i]=array.getInt(i);
+    int[] ids=selectedIds(json);
     if(privateView&&(op.equals("order")||op.equals("fileOne")||op.equals("undoFile")))throw new IOException("请在普通图库中整理");
     if(ids.length==1&&(op.equals("love")||op.equals("unlove")||op.equals("add"))){
      synchronized(vault){
@@ -922,6 +965,18 @@ public class Main extends Activity {
     if(op.equals("fileOne")||op.equals("undoFile")){post("filed()");return;}
     done(op.equals("order")?"已保存排列方式":op.equals("trash")?"已移到回收站":op.equals("purge")?"已永久删除":op.equals("add")?"已加入收藏夹":"已保存");
    });
+  }
+  // Store just an ordinary item ID and pixel offset for each chronological
+  // ordering. Never retain filenames, searches, album paths or private positions.
+  @JavascriptInterface public String galleryPosition(boolean taken){
+   return privateView||guarded||!active?"":prefs.getString(taken?"homeTaken":"homeImported","");
+  }
+  @JavascriptInterface public void rememberGallery(boolean taken,int id,int offset){
+   if(privateView||guarded||!active||id<0||Math.abs((long)offset)>32000)return;
+   String key=taken?"homeTaken":"homeImported";
+   if(id==0){prefs.edit().remove(key).apply();return;}
+   Vault.Item item=vault.scopedItem(id,false);
+   if(item!=null&&!item.trash)prefs.edit().putString(key,id+","+offset).apply();
   }
   @JavascriptInterface public String readPickMemory(boolean selection){
    if(privateView||guarded||!active||DeviceLibrary.access(Main.this)==0)return "";
@@ -967,6 +1022,9 @@ public class Main extends Activity {
   }
   @JavascriptInterface public void albumOriginals(String keys){
    safely(()->selectedOriginals(keys));
+  }
+  @JavascriptInterface public long albumFreeBytes(){
+   return privateView||guarded||!active?-1:MediaAlbum.volumeSpace();
   }
   @JavascriptInterface public void sendBatch(boolean share,String keys,String revision){
    ui.post(()->{if(alive)beginBatch(share,keys,revision);});
@@ -1135,6 +1193,13 @@ public class Main extends Activity {
  }
  @Override protected void onActivityResult(int code,int result,Intent data){
   super.onActivityResult(code,result,data);
+  if(code==SharedOriginals.CHOOSER_REQUEST){
+   // A chooser returning says nothing about delivery or cancellation.
+   pendingResult=()->post("shareReturned()");deliverResult();return;
+  }
+  if(code==21){
+   pendingResult=()->post("privateClosed("+(result==RESULT_OK)+")");deliverResult();return;
+  }
   if(code==OriginalReview.REQUEST){
    OriginalReview sent=reviewing;
    // An approved MediaStore request normally returns no Intent data.
@@ -1156,8 +1221,8 @@ public class Main extends Activity {
    }
    return;
   }
-  if(web==null||code<10||code>14&&code!=21)return;
-  if(code!=21&&(result!=RESULT_OK||data==null)){
+  if(web==null||code<10||code>14)return;
+  if(result!=RESULT_OK||data==null){
    if(code==10){folder="";documentTags="";}
    if(code==11){
     int id=exportId;String revision=exportRevision;
@@ -1177,7 +1242,6 @@ public class Main extends Activity {
    post("returnToViewer("+id+",'')");
  }
  private void handleResult(int code,Intent data){
-  if(code==21){post("privateClosed()");return;}
   String target=folder,tags=documentTags;
   if(code==10){folder="";documentTags="";}
   final int id=exportId;final boolean verified=allowBackup;

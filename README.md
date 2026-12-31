@@ -9,16 +9,16 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 ## 下载安装
 
 > [!WARNING]
-> **1.12.0 是预发布版，尚未经过安卓真机测试。** 已在 Android 8.0 和 15 模拟器上分项验证。请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次放回或分享请用不含隐私的样片。详见[本版变化与测试范围](docs/v1.12.0.md)。
+> **1.13.0 是预发布版，尚未经过安卓真机测试。** 请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次放回或分享请用不含隐私的样片。详见[本版变化与测试范围](docs/v1.13.0.md)。
 >
-> **1.12.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
+> **1.13.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
 
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
-| [1.12.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.12.0) | [下载 1.12.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.12.0/ZeGallery-1.12.0.apk) | 批量放回系统相册、批量分享原件。尚未经过安卓真机测试 |
+| [1.13.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.13.0) | [下载 1.13.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.13.0/ZeGallery-1.13.0.apk) | 大图分享、月份预览、多选归类和私密原件检查。尚未经过安卓真机测试 |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
 
-[1.12.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.12.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
+[1.13.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.13.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
@@ -26,7 +26,7 @@ A local-first Android gallery for photos, videos and files. Organize media offli
   <img src="docs/gallery.png" width="23%" alt="按日期浏览图库">
   <img src="docs/albums.png" width="23%" alt="整理收藏夹">
   <img src="docs/months.png" width="23%" alt="按月预览手机相册">
-  <img src="docs/filing.png" width="23%" alt="在大图上选择收藏夹">
+  <img src="docs/v113-albums.png" width="23%" alt="同时管理多个收藏夹">
 </p>
 
 <p align="center">图库　·　收藏夹　·　按月选图　·　大图归类</p>
@@ -46,16 +46,33 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 
 - **原件导入**　按拍摄时间或添加时间浏览，跨月份多选。应用保存原始文件，用缩略图加快浏览。
 - **仅留拾光（1.11.0 测试版）**　照片和视频在普通图库照常分类。Android 11 及以上可在核对完整原件后请求系统从手机相册移出。普通导入保留相册原图。对于能确认仅缺拍摄地点信息的照片，可自行选择是否补全。永久删除前会提示完整备份记录。回收站、其他副本和云端请分别检查。详见[使用方法和数据安全说明](使用说明.txt)。尚未经过安卓真机测试。
-- **收藏夹和标签**　一张图片可加入多个收藏夹。看大图时可以直接归类，保存后仍停留在原图，保留缩放和拖动位置。
+- **收藏夹和标签**　大图和批量选择都能一次改多个收藏夹。取消勾选只解除对应分类，保存后留在当前原图，保留缩放和拖动位置。
 - **视频播放**　支持 0.25 倍速、手势调节进度、长按加速和继续播放。
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「设置 → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。1.9.x 用户可从「＋」进入换机。
 
-### 1.12.0 批量放回和分享
+### 1.13.0 看图时就能完成的事
 
-在普通图库或普通收藏夹长按缩略图，勾选文件后点右下角的「更多」。每次最多处理 200 项。
+打开普通图片或视频详情，点底部「分享」，选择分享原件、放回系统相册或另存到指定位置。点「收藏夹」可勾选或移出分类。误移到拾光回收站后，6 秒内可以撤销。
 
-- **放回系统相册**　为照片和视频创建可见副本，保留拾光里的原件和分类。能读到的相同内容会跳过，同名不同内容会另取文件名。中途停止后可只选未完成项重试。
+<p align="center">
+  <img src="docs/v113-share.png" width="30%" alt="大图里的分享与保存">
+  <img src="docs/v113-months.png" width="30%" alt="已导入图库的按月预览">
+  <img src="docs/v113-groups.png" width="30%" alt="536 个文件分成三批">
+</p>
+
+- **查找旧照片**　点任意日期标题，按年份和月份预览。普通图库会记住两种时间顺序各自的浏览位置，长列表滑动时可拖右侧日期滑块。
+- **检查隐私原件**　从「设置 → 隐私收藏夹」验证后点「检查」。明细留在隐私页面。若发现异常，请先保留本机数据和旧备份，再按指引验证 ZIP、合并恢复。
+- **电脑直传**　允许粘贴带空格的 8 位码。重试全部失败项前可以核对目标手机、原保存位置和标签。
+- **视频播放**　铺满或缩放后，画面超出屏幕时可单指拖动画面，用下方滑条调进度。点缩放按钮或按返回恢复适应。
+
+[完整使用说明和本版测试范围](docs/v1.13.0.md)
+
+### 单项与批量放回、分享
+
+在普通图库或普通收藏夹长按缩略图，勾选文件后点右下角的「更多」。超过 200 项时按勾选顺序分组，每批需单独确认。分享返回后仍保留选择，请在接收应用里确认发送结果。
+
+- **放回系统相册**　为照片和视频创建可见副本，保留拾光里的原件和分类。能读到的相同内容会跳过，同名不同内容会另取文件名。先查重再核对空间，空间不足时停止后续写入。中途停止后可只选未完成项重试。
 - **分享原件**　直接选择接收应用，也能混选文档、音频等文件。拾光不会把它们写进系统相册，收藏夹、标签和备注也不会随文件发送。
 
 两种操作都保留原文件里已有的拍摄信息。放回后云相册可能同步副本，分享后接收应用可以保存或压缩文件。[了解可见范围、重试和权限](docs/v1.12.0.md)。
@@ -64,12 +81,12 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 
 新文件从「＋ → 从手机导入图片或视频」勾选后点「仅留拾光」。已导入的照片或视频可在查看页点「仅留拾光」，也可多选后点「更多 → 从手机相册移出」。普通导入会保留相册原图。
 
-移到系统回收站后，「最近删除」仍可查看。永久删除相册原图可能让拾光中的文件成为唯一副本。请先打开副本并验证独立备份。Android 8 至 10 需要手动处理相册原图。详见[操作步骤与限制](docs/v1.11.0.md)。
+移到系统回收站后，「最近删除」仍可查看。「更多处理方式」里的永久删除相册原图可能让拾光中的文件成为唯一副本。请先打开副本并验证独立备份。Android 8 至 10 需要手动处理相册原图。详见[操作步骤与限制](docs/v1.11.0.md)。
 
 ### 1.10.0 试用指南
 
 - **换新手机**　首次打开点「从旧手机或备份恢复」。从旧手机直接接收，或选择可信的 ZIP。导入后会提示本机副本占用的空间和卸载的影响。
-- **查找照片**　点图库第一组日期，选择「拍摄月份」并快速跳转。旧图库可从原件补读日期，读不到的放在「日期未知」。手动排过序的收藏夹保留自己的顺序。
+- **查找照片**　点图库日期标题，选择「拍摄月份」并快速跳转。旧图库可从原件补读日期，读不到的放在「日期未知」。手动排过序的收藏夹保留自己的顺序。
 - **整理资料**　手机选图向下浏览时收起筛选栏。图库里有文档才出现「文件」。用「＋」添加，在收藏夹右上角的「…」管理分类。
 - **看清恢复结果**　导出与合并恢复显示分阶段进度，最终写入前可以取消。结果会列出新增和更新数量，区分找回回收站项目、补标签、恢复喜欢和修复原件等变化。
 
@@ -121,6 +138,6 @@ This project is source-available under a [custom license](LICENSE). Commercial u
 | 组件 | 用途 | 原许可 |
 | --- | --- | --- |
 | [ZXing Core 3.5.3](https://github.com/zxing/zxing) | 二维码生成及识别 | [Apache 2.0](lib/Apache-2.0.txt) · [声明](assets/ZXing-NOTICE.txt) |
-| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L3017) |
+| [Lucide](https://github.com/lucide-icons/lucide) 与 [Feather](https://github.com/feathericons/feather) | 界面图标 | [页面末尾的 ISC 与 MIT 声明](assets/index.html#L3952) |
 
 这些第三方组件仍按各自的许可使用。
