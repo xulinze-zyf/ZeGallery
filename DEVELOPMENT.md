@@ -1,8 +1,20 @@
-# 拾光 1.13.0 开发与测试记录
+# 拾光 1.14.0 开发与测试记录
 
 返回 [ZeGallery 首页](README.md)。本仓库的构建脚本会将根目录的 [LICENSE](LICENSE) 放入 APK 的 `assets/ZeGallery-LICENSE.txt`。仓库不含原版发布签名。请用自己的签名构建，并将私钥和密码保存在安全位置。
 
-本版本沿用原包名 app.shiguang.local，versionName 为 1.13.0，versionCode 为 30，可从同签名构建 29 升级。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+本版本沿用原包名 app.shiguang.local，versionName 为 1.14.0，versionCode 为 31，可从同签名构建 30 升级。Android 8.0 起可安装，推荐更新系统 WebView。ZXing core 3.5.3 来自 Maven Central，许可见 lib/Apache-2.0.txt。手机相机仅用于 Scanner 页面。
+
+## 1.14.0 预发布版 · 尚未经过安卓真机测试
+
+- 收藏夹使用单独的 `folderColumns` 设置，默认 3 列，仅接受 2 至 5 列。双指缩放时保留触摸节点，手势结束后写入本机偏好并更新标题。子收藏夹和顶层共用列数，图库与导入设置独立。
+- 排序草稿按当前上级记录同级路径、置顶分组和图库版本。支持点选后插入、手柄拖动、边缘滚动、组内首尾和撤销。返回、取消或中断拖动时不提交。保存时在界面和 Vault 同步写入入口复核图库版本，继续使用已有顺序和置顶记录，索引与备份格式不变。
+- 归类列表按上级和同组顺序显示，底层仍用原收藏夹编号关联。遇到上级记录缺失的旧数据，保留可选项。封面、原件、照片在收藏夹内的单独顺序沿用旧格式。
+
+### 构建 31 的验证范围
+
+- 2027 年 1 月 1 日，35 次 JVM 运行和 19 组浏览器测试通过。新增 `test/FolderGridCheck.java` 和 `test/folders.cjs`。先运行完整脚本，修复旧归类用例发现的缺少上级记录问题后，保留未变更的 JVM 结果，重跑全部浏览器套件。
+- 用 36 个顶层收藏夹、13 个子收藏夹、1 个下级收藏夹和同一份多重归类原件，验证重开、拒绝过期保存、向空库恢复 ZIP 及模拟换机。浏览器测试另覆盖滑动、缩放、误触、置顶边界、失败重试、横竖屏和暗色模式。
+- Android 8.0 模拟器用最终 APK 从 1.13.0 覆盖升级，检查五列拖动及重启。Android 15 模拟器检查四列点移、拖动、子收藏夹展开、重启和再次安装。两个模拟器中安装的 APK 均与发布文件 SHA-256 一致。详情见[本版说明](docs/v1.14.0.md)。未在荣耀 MagicOS 上复核旧版安全告警。
 
 ## 1.13.0 预发布版 · 尚未经过安卓真机测试
 
@@ -89,7 +101,7 @@
 ./test/run-audit.ps1 -Platform "$env:ANDROID_HOME/platforms/android-35/android.jar"
 ```
 
-可用 `-TestVideo` 指定自行生成的 46 秒无声测试 MP4，省去 FFmpeg 生成步骤。脚本包括 32 次 JVM 测试运行与 16 组浏览器测试。AlbumCopiesCheck 检查核对、取消、异常行和拒绝路径。PhotoVersionsCheck 检查定位字段差异、分类、回滚、补全、可见范围和 ZIP 恢复。album-originals.cjs 检查权限被拒后继续选择或普通导入、删除风险、分类及小屏布局。旧版样本升级和 Android 模拟器测试独立执行。
+可用 `-TestVideo` 指定自行生成的 46 秒无声测试 MP4，省去 FFmpeg 生成步骤。脚本包括 35 次 JVM 测试运行与 19 组浏览器测试。FolderGridCheck 和 folders.cjs 检查收藏夹顺序的保存、迁移和触摸交互。AlbumCopiesCheck 检查核对、取消、异常行和拒绝路径。PhotoVersionsCheck 检查定位字段差异、分类、回滚、补全、可见范围和 ZIP 恢复。album-originals.cjs 检查权限被拒后继续选择或普通导入、删除风险、分类及小屏布局。旧版样本升级和 Android 模拟器测试独立执行。
 
 LibraryModelCheck 默认使用三组种子，共执行 900 步。扩展检查可在上面脚本完成后执行以下命令。将 `$work` 设为脚本输出的 Test workspace 路径。扩展运行包括默认种子，统计时不重复相加。
 

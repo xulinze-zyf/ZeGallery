@@ -9,22 +9,22 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 ## 下载安装
 
 > [!WARNING]
-> **1.13.0 是预发布版，尚未经过安卓真机测试。** 请先在应用以外保留重要原件，导出并验证备份，再覆盖安装。不要卸载旧版或清除应用数据。首次放回或分享请用不含隐私的样片。详见[本版变化与测试范围](docs/v1.13.0.md)。
+> **1.14.0 是预发布版，尚未经过安卓真机测试。** 更新前请在应用外保留重要原件，导出并验证备份，再覆盖安装。请勿卸载旧版或清除数据。旧版曾收到荣耀 MagicOS 安全告警反馈，本版尚未在该系统上复核。如果设备提示风险，请保留系统防护并暂停安装。[查看更新与测试范围](docs/v1.14.0.md)
 >
-> **1.13.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before upgrading. Install over the existing app without uninstalling it or clearing its data.
+> **1.14.0 is a pre-release. It has not been tested on a physical Android device.** Keep a separate copy of important files and verify your backup before updating in place. Do not uninstall the existing app or clear its data. A MagicOS alert was reported for an earlier build. This release has not been checked on MagicOS. If your device warns you, pause installation and keep its protections enabled.
 
 | 版本 | APK | 适用范围 |
 | --- | --- | --- |
-| [1.13.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.13.0) | [下载 1.13.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.13.0/ZeGallery-1.13.0.apk) | 大图分享、月份预览、多选归类和私密原件检查。尚未经过安卓真机测试 |
+| [1.14.0 预发布版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.14.0) | [下载 1.14.0](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.14.0/ZeGallery-1.14.0.apk) | 收藏夹可选 2 至 5 列，支持点选移位和拖动排序。尚未经过安卓真机测试 |
 | [1.8.11 正式版](https://github.com/xulinze-zyf/ZeGallery/releases/tag/v1.8.11) | [下载 1.8.11](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.8.11/ZeGallery-1.8.11.apk) | 继续使用原有功能 |
 
-[1.13.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.13.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
+[1.14.0 校验值](https://github.com/xulinze-zyf/ZeGallery/releases/download/v1.14.0/SHA256SUMS.txt) · [历史版本](https://github.com/xulinze-zyf/ZeGallery/releases)
 
 ## 界面预览
 
 <p align="center">
   <img src="docs/gallery.png" width="23%" alt="按日期浏览图库">
-  <img src="docs/albums.png" width="23%" alt="整理收藏夹">
+  <img src="docs/v114-four.png" width="23%" alt="四列紧凑收藏夹">
   <img src="docs/months.png" width="23%" alt="按月预览手机相册">
   <img src="docs/v113-albums.png" width="23%" alt="同时管理多个收藏夹">
 </p>
@@ -51,6 +51,18 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 - **电脑直传**　在可信的同一局域网里，用电脑浏览器打开手机提供的地址，配对后直接传入文件。
 - **换机与备份**　在两部手机的「设置 → 手机换机」中分别选择发送和接收。也可导出完整 ZIP，离线恢复。1.9.x 用户可从「＋」进入换机。
 
+### 1.14.0 一屏看更多收藏夹
+
+默认每行 3 个。点顶部的「3 列」选择 2、3、4 或 5 列，也能在收藏夹上双指缩放。子收藏夹沿用同一设置，图库和导入页保持原来的列数。
+
+<p align="center">
+  <img src="docs/v114-three.png" width="30%" alt="默认三列的收藏夹">
+  <img src="docs/v114-select.png" width="30%" alt="四列排序页中选中第六格的摄影练习">
+  <img src="docs/v114-moved.png" width="30%" alt="摄影练习移到第三格后等待保存">
+</p>
+
+长按「摄影练习」，再点第 3 格，它就会移到第 3 位，原先第 3 至 5 位依次后移。也可以点「排序」，按住封面右下角的手柄拖动。点「保存」才会改动顺序。[查看子收藏夹、置顶和撤销的操作方法](docs/v1.14.0.md)
+
 ### 1.13.0 看图时就能完成的事
 
 打开普通图片或视频详情，点底部「分享」，选择分享原件、放回系统相册或另存到指定位置。点「收藏夹」可勾选或移出分类。误移到拾光回收站后，6 秒内可以撤销。
@@ -66,7 +78,7 @@ A local-first Android gallery for photos, videos and files. Organize media offli
 - **电脑直传**　允许粘贴带空格的 8 位码。重试全部失败项前可以核对目标手机、原保存位置和标签。
 - **视频播放**　铺满或缩放后，画面超出屏幕时可单指拖动画面，用下方滑条调进度。点缩放按钮或按返回恢复适应。
 
-[完整使用说明和本版测试范围](docs/v1.13.0.md)
+[查看 1.13.0 的使用说明和测试范围](docs/v1.13.0.md)
 
 ### 单项与批量放回、分享
 

@@ -819,7 +819,10 @@ public class Main extends Activity {
   });}
   @JavascriptInterface public String options(){
    return "{\"version\":"+Vault.quote(installedVersion)+",\"privateView\":"+privateView+",\"locked\":"+prefs.getBoolean("locked",false)+",\"shield\":"+screenShield()+",\"outgoingCheck\":"+requireCheck()+",\"dark\":"+prefs.getBoolean("dark",false)+",\"columns\":"+prefs.getInt("columns",3)+",\"hasPrivate\":"+vault.hasPrivate()+
-     ",\"albumActions\":"+(Build.VERSION.SDK_INT>=30)+",\"legacyWrite\":"+!canPublish()+",\"byCapture\":"+prefs.getBoolean("byCapture",false)+",\"storageUnderstood\":"+prefs.getBoolean("storageUnderstood",false)+"}";
+     ",\"folderColumns\":"+prefs.getInt("folderColumns",3)+",\"albumActions\":"+(Build.VERSION.SDK_INT>=30)+",\"legacyWrite\":"+!canPublish()+",\"byCapture\":"+prefs.getBoolean("byCapture",false)+",\"storageUnderstood\":"+prefs.getBoolean("storageUnderstood",false)+"}";
+  }
+  @JavascriptInterface public void folderLayout(int cols){
+   if(!guarded&&!privateView&&cols>=2&&cols<=5)prefs.edit().putInt("folderColumns",cols).apply();
   }
   @JavascriptInterface public void layout(int cols,boolean dark){
    if(guarded||cols<2||cols>5)return;
@@ -1044,14 +1047,14 @@ public class Main extends Activity {
     }
    });
   }
-  @JavascriptInterface public void arrange(String base,String paths,String pinned){
+  @JavascriptInterface public void arrange(String base,String paths,String pinned,String revision){
    if(privateView||guarded||!active)return;
    runJob(()->{
     JSONArray list=new JSONArray(paths),flags=new JSONArray(pinned);
     List<String> layout=new ArrayList<>();Set<String> fixed=new LinkedHashSet<>();
     for(int i=0;i<list.length();i++)layout.add(list.getString(i));
     for(int i=0;i<flags.length();i++)fixed.add(flags.getString(i));
-    vault.arrange(base,layout,fixed);done("收藏夹顺序已保存");
+    vault.arrange(base,layout,fixed,revision);done("收藏夹顺序已保存");
    });
   }
   @JavascriptInterface public void immersive(boolean enable){

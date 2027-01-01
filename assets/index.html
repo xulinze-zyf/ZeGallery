@@ -63,11 +63,47 @@ nav .active{color:var(--blue);font-weight:650}
 .plus{border-radius:100%;background:var(--blue);height:47px;width:47px;color:white}
 .plus svg{width:29px;height:29px;stroke-width:2}
 nav .batch{font-size:14px;color:var(--blue);min-height:44px;font-weight:600;white-space:nowrap}
-.albums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:19px 16px;column-gap:13px;row-gap:21px}
-.album{display:block;text-align:left;min-width:0}
-.album .thumb{aspect-ratio:1.27;border-radius:14px}
-.album b,.album small{display:block;margin:8px 3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.album small{font-weight:400;color:var(--muted);margin-top:2px}
+.folderGrid{--space:9px;--side:13px;--name:14px;--round:11px;--pad:73%;display:grid;grid-template-columns:repeat(var(--folderCols,3),minmax(0,1fr));padding:13px var(--side) 12px;grid-column-gap:var(--space);grid-row-gap:12px;align-content:start;max-width:calc(196px * var(--folderCols,3));margin:0 auto}
+.folderGrid[data-cols="2"]{--space:12px;--side:15px;--name:16px;--round:14px}
+.folderGrid[data-cols="4"]{--space:7px;--side:10px;--name:13px;--round:9px;--pad:78%;grid-row-gap:10px}
+.folderGrid[data-cols="5"]{--space:5px;--side:8px;--name:12px;--round:8px;--pad:88%;grid-row-gap:9px}
+.album{display:block;text-align:left;min-width:0;position:relative;touch-action:pan-y;width:100%}
+.album .thumb{aspect-ratio:auto;border-radius:var(--round)}
+.album .thumb:before{content:"";display:block;padding-top:var(--pad);pointer-events:none}
+.album .pic.emptyimg{aspect-ratio:auto}
+.album .emptyimg svg{width:31%;height:45%;max-width:38px;max-height:32px;stroke-width:1.6}
+.album b{font-size:var(--name);line-height:1.4;font-weight:550;display:block;margin:5px 1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.albumCount{position:absolute;bottom:4px;right:4px;max-width:calc(100% - 8px);padding:1px 5px;border-radius:6px;color:#fff;font-size:11px;font-weight:550;line-height:16px;font-variant-numeric:tabular-nums;background:#0e1b30a8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.album .pinFlag{left:4px;top:4px;width:20px;height:20px}
+.album .pinFlag svg{width:13px;height:13px}
+.folderTag{position:absolute;right:4px;top:4px;color:white;background:#0e1b3099;padding:2px 5px;font-size:11px;line-height:15px;border-radius:6px;display:flex;align-items:center;gap:3px;max-width:calc(100% - 8px)}
+.folderTag svg{width:13px;height:13px;fill:currentColor;stroke-width:1.6}
+.pinFlag+.folderTag{max-width:calc(100% - 29px)}
+.folderGrid[data-cols="5"] .folderTag{padding:2px 4px}
+.folderGrid[data-cols="5"] .pinFlag+.folderTag span{display:none}
+.albumCount,.folderTag,.pinFlag{pointer-events:none}
+.branch{padding-top:1px}
+.arrangeBar{display:flex;align-items:center;gap:6px}
+.moreFolders{color:var(--blue);font-size:14px;font-weight:500;min-height:44px;min-width:42px;padding:0 4px;white-space:nowrap}
+.subhead{padding:5px 12px 4px 15px;display:flex;align-items:center;justify-content:space-between}
+.subhead h2{font-size:16px}
+.folderMore{display:flex;min-height:44px;margin:-5px auto 0;color:var(--blue);font-size:14px;padding:0 16px}
+.folderMore svg,.folderDensity svg{width:16px;height:16px}
+.folderDensity{font-size:14px;color:var(--blue);gap:1px;min-height:44px;padding:0 6px;white-space:nowrap}
+.folderDensity span{display:inline-flex;align-items:center;gap:3px;padding:5px 9px;border-radius:10px;background:#eef5ff;font-weight:550}
+.dim .folderDensity span{background:#203658}
+.densityGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-gap:8px;margin:12px 0}
+.densityGrid button{color:inherit;border-radius:12px;display:block;padding:12px 7px 9px;background:#f3f5f8;border:2px solid transparent;font-size:14px;min-width:0}
+.densityGrid i{display:grid;grid-gap:2px;height:32px;margin:0 auto 9px;max-width:63px;align-content:center}
+.densityGrid i span{height:var(--blockH);background:currentColor;opacity:.45;border-radius:2px}
+.dim .densityGrid button{background:var(--panel)}
+.densityGrid button[aria-pressed=true]{color:var(--blue);border-color:var(--blue);background:#eaf3ff}
+.dim .densityGrid button[aria-pressed=true]{background:#203658}
+@media(max-width:344px){.subhead{padding-left:10px;padding-right:6px}.arrangeBar{gap:1px}.subhead h2{font-size:15px}.folderDensity{padding:0 3px}}
+@media(prefers-reduced-motion:no-preference){
+ .justMoved .thumb:after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;border-radius:inherit;pointer-events:none;animation:folderSpot 1.5s forwards}
+ @keyframes folderSpot{0%,48%{box-shadow:inset 0 0 0 3px var(--blue)}to{box-shadow:inset 0 0 0 3px transparent}}
+}
 .emptyimg,.empty{display:grid;place-items:center;color:#768eaf}
 .emptyimg svg{width:32px;height:32px}
 .empty{margin:20% auto 0;color:var(--muted);padding:16px;text-align:center;gap:9px}
@@ -167,16 +203,7 @@ nav .batch{font-size:14px}
 .tabs{justify-content:space-between;gap:8px;max-width:430px}
 .tabs button{flex:none;white-space:nowrap}
 .tabs button:last-child{padding-right:0}
-.folderTag{position:absolute;left:8px;bottom:8px;color:white;background:#16263c88;padding:3px 7px;font-size:12px;border-radius:9px;display:flex;gap:5px;align-items:center;backdrop-filter:blur(5px)}
-.folderTag svg{width:14px;height:14px;fill:currentColor;stroke-width:1.6}
-.branch{display:flex;overflow:auto;gap:13px;padding:0 16px 10px;scrollbar-width:none}
-.branch .album{flex:none;width:105px}
-.branch .album b{font-size:14px;margin-top:5px}
-.branch .album small{font-size:12px}
-.branch .album .thumb{aspect-ratio:1.35;border-radius:11px}
-.moreFolders{color:var(--blue);font-size:14px;font-weight:500;padding:0 2px}
-.subhead{padding:16px 17px 11px;display:flex;align-items:center;justify-content:space-between}
-.subhead h2{font-size:17px}
+
 .crumbs{font-size:12px;color:#63748b;white-space:nowrap;overflow:auto;display:flex;gap:8px;padding:0 17px;margin-top:12px}
 .crumbs button{color:var(--blue);font-size:13px;min-height:24px}
 .childTitle{font-size:22px}
@@ -382,9 +409,7 @@ nav .batch{font-size:14px}
 /* Older system WebViews need an in-flow box for absolutely positioned previews. */
 @supports not (aspect-ratio:1){
  .monthArt{height:28vw}
- .grid .thumb:before,.album .thumb:before,.reviewGrid .thumb:before,.photoLine .thumb:before{content:"";display:block;padding-top:100%;pointer-events:none}
- .album .thumb:before{padding-top:78.74%}
- .branch .album .thumb:before{padding-top:74.07%}
+ .grid .thumb:before,.reviewGrid .thumb:before,.photoLine .thumb:before{content:"";display:block;padding-top:100%;pointer-events:none}
  .playback{height:100%;max-height:100vw;grid-template-rows:minmax(0,1fr) auto}
 }
 #pickExtra{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 13px 6px;min-height:34px}
@@ -436,20 +461,38 @@ nav .batch{font-size:14px}
 .viewer.immersive .view{margin:0}
 .pinFlag{display:flex;align-items:center;justify-content:center;position:absolute;left:6px;top:6px;background:#1769e9;color:#fff;border-radius:20px;width:24px;height:24px;pointer-events:none}
 .pinFlag svg{width:15px;height:15px}
-.arrangeBar{display:flex;align-items:center;gap:14px}
-.folderRows{position:relative;overflow-y:auto;max-height:53vh;margin-top:8px;overscroll-behavior:contain;user-select:none;touch-action:pan-y}
-.sortFolder{display:flex;position:relative;align-items:center;min-height:62px;gap:10px;border-bottom:1px solid var(--line);background:white}
-.sortFolder .thumb{flex:none;width:43px;height:43px;aspect-ratio:1;border-radius:10px;position:relative;pointer-events:none}
-.sortFolder .grow{font-size:15px}
-.sortFolder .ico{flex:none;width:40px;min-height:46px;color:#8494aa}
-.sortFolder .fixedPin{color:var(--blue);background:#eaf2ff;border-radius:12px;min-height:36px;height:36px}
-.sortFolder .dragHandle{touch-action:none;cursor:grab}
-.sortFolder.dragging{z-index:3;box-shadow:0 3px 15px #1a335931;border-radius:12px;background:#edf5ff}
-.dim .sortFolder{background:#11151c}
-.dim .sortFolder.dragging,.dim .fixedPin,.dim #rangeStatus{background:#203658;color:#96c5ff}
+#folderEditor{width:100%;height:100%;position:relative;display:flex;flex-direction:column;overflow:hidden;color:#17191f;background:#fff;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.dim #folderEditor{background:#11151c;color:#ecf2fb}
+#folderEditor .line{padding:5px 13px 0;flex:none;justify-content:space-between}
+#folderEditor .line h2{font-size:17px}
+#folderEditor .line button{min-width:50px}
+#folderEditor .line .saveOrder{font-weight:650}
+#folderHint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;font-size:13px;color:#55647b;text-align:center;line-height:1.5;padding:5px 8px 10px;border-bottom:1px solid var(--line);flex:none}
+
+.dim #folderHint{color:#b7c6dc}
+#folderScroll{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.sortFolder{position:relative;min-width:0}
+.sortFolder .album{touch-action:pan-y}
+.folderPosition{display:flex;align-items:center;position:absolute;top:4px;left:4px;color:white;background:#102032ae;font-size:11px;line-height:18px;padding:0 5px;max-width:calc(100% - 8px);border-radius:6px;pointer-events:none}
+.folderPosition svg{height:13px;width:13px;margin-right:2px;stroke-width:2.3}
+.folderPosition.pinned{background:#1769e9}
+.sortFolder .dragHandle{position:absolute;right:0;bottom:calc(var(--name) * 1.4 + 5px);height:40px;width:40px;max-width:47%;touch-action:none;cursor:grab;color:white;justify-content:flex-end;align-items:flex-end;padding:0 4px 4px}
+.dragHandle i{display:flex;align-items:center;justify-content:center;width:30px;height:26px;border-radius:8px;background:#102032c2;pointer-events:none}
+.dragHandle svg{width:20px;height:20px}
+.sortFolder .album[aria-pressed=true] .thumb:after,.sortFolder.aim .thumb:after,.sortFolder.dragging .thumb:after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;background:#1672f33d;box-shadow:inset 0 0 0 3px #1673f7}
+.sortFolder .album[aria-pressed=true] b{color:var(--blue)}
+.sortFolder.aim .thumb:after{background:#12b18444;box-shadow:inset 0 0 0 3px #00ad80}
+.sortFolder.dragging{opacity:.48}
+#folderGhost{position:fixed;left:0;top:0;pointer-events:none;z-index:4;opacity:.94;filter:drop-shadow(0 6px 9px #0d1c3933);will-change:transform}
+#folderGhost b{background:#1268e4;color:#fff;border-radius:6px;padding:0 3px}
+#folderActions{flex:none;display:flex;justify-content:space-around;align-items:center;border-top:1px solid var(--line);padding:4px}
+#folderActions button{font-size:14px;min-height:46px;min-width:54px;padding:0 4px;color:var(--blue);white-space:nowrap}
+#folderActions svg{width:17px;height:17px;margin-right:2px}
+@media(max-height:420px){#folderEditor .line{padding-top:0;min-height:44px}#folderHint{padding:0 8px 4px}#folderActions{padding:0}}
+@media(max-width:346px){#folderActions button{font-size:13px;gap:2px}.densityGrid{grid-gap:5px}}
 .dim #pickExtra button:not(.on),.dim .dayTotal{color:#b0bed3}
-@media(max-width:365px){#pickExtra button{font-size:12px;gap:3px}#pickExtra .quickPick{padding:0}#pickExtra{margin-inline:9px}.pickBottom{gap:7px;padding-inline:10px}.pickBottom .pickClass{font-size:13px}.pickClass svg{display:none}.pickBottom .plain{font-size:13px}.sortFolder{gap:5px}}
-@media(max-height:490px){#pickExtra{margin-bottom:1px;min-height:26px}#pickExtra button{min-height:26px}.dayList,.folderRows{max-height:35vh}}
+@media(max-width:365px){#pickExtra button{font-size:12px;gap:3px}#pickExtra .quickPick{padding:0}#pickExtra{margin-inline:9px}.pickBottom{gap:7px;padding-inline:10px}.pickBottom .pickClass{font-size:13px}.pickClass svg{display:none}.pickBottom .plain{font-size:13px}}
+@media(max-height:490px){#pickExtra{margin-bottom:1px;min-height:26px}#pickExtra button{min-height:26px}.dayList{max-height:35vh}}
 #pickWindow{position:relative;display:flex;flex:1;min-height:0;flex-direction:column}
 #dateHandle{position:absolute;z-index:3;right:0;touch-action:none;cursor:ns-resize;width:24px;height:46px;display:flex;align-items:center;justify-content:flex-end;user-select:none}
 #dateHandle[hidden],#latest[hidden]{display:none}
@@ -644,6 +687,10 @@ nav .batch.deleteTool{color:#cb3131}
 .membership{display:flex;flex-direction:column;min-height:0}
 .membership .bar{flex:none;margin-bottom:5px}
 #memberList{overflow-y:auto;overscroll-behavior:contain}
+#memberList .memberRow{padding:5px 0;min-height:51px}
+#memberList .thumb{width:34px;height:34px;border-radius:8px}
+#memberList .thumb svg{width:19px;height:19px}
+#memberList .memberRow small{margin-top:0;line-height:1.3}
 .memberRow .grow{overflow-wrap:anywhere;font-size:15px}
 .memberRow .grow small{font-size:12px}
 .memberRow .grow .done{color:var(--blue)}
@@ -722,7 +769,13 @@ const childFolders=base=>albums.filter(a=>a.parent===base).sort((a,b)=>Number(b.
 const folderPath=()=>album<0?'':albums[album].name;
 const picture=it=>it&&(it.type==='图片'||it.type==='视频');
 const tagParts=value=>[...new Set(value.split(/[\s,，;；、#＃]+/).filter(Boolean))];
-const folderUp=()=>route('albums',folderIds.has(parentOf(folderPath()))?folderIds.get(parentOf(folderPath())):-1);
+function folderUp(){
+ const from=album,base=parentOf(folderPath());
+ if(base&&childFolders(base).findIndex(a=>a.i===from)>=folderColumns*2)expandedBranch=base;
+ route('albums',folderIds.has(base)?folderIds.get(base):-1);
+ const card=main.querySelector('.album[data-go="album:'+from+'"]');
+ if(card)card.scrollIntoView({block:'nearest'});
+}
 const fullPath=(parent,child)=>parent?parent+'/'+child:child;
 let tab='home',album=-1,filter='全部',search=false,q='',choosing=false,sel=new Set(),viewId=null,toastTimer,pressTimer,swipeX;
 const main=$('main'),layer=$('#layer'),notice=$('#notice');
@@ -736,6 +789,7 @@ Object.assign(icons,{
 });
 const options=()=>Phone.options?JSON.parse(Phone.options()):{columns:3,dark:false,locked:false,privateView:false};
 let config=options(),columns=config.columns||3,dark=!!config.dark,privateView=!!config.privateView;
+let folderColumns=[2,3,4,5].includes(config.folderColumns)?config.folderColumns:3;
 let byCapture=!!config.byCapture,captureList=null,storageHint='',noticeSeen=!!config.storageUnderstood;
 let review='',groups=[],marked=new Set(),reviewBatch=null,scanStats='',comparing=false;
 function applyTheme(persist=false){
@@ -747,6 +801,7 @@ function afterUnlock(){
  clearTrashUndo();
  if(busy||moving)return;
  config=options();reload();refresh();
+ if(folderDraft&&folderDraft.revision!==libraryRevision){dismiss();tip('图库已变化，请重新排序')}
  if(viewId!==null&&!find(viewId))finish();
 }
 function privateClosed(recovery=false){
@@ -1012,9 +1067,11 @@ function setColumns(n,anchor=null){
 }
 let pinch=null;
 main.addEventListener('touchstart',e=>{
- if(e.touches.length!==2||review||busy||!main.querySelector('.grid'))return;
+ if(e.touches.length!==2||review||busy||layer.childElementCount)return;
+ const folders=!!e.target.closest('.folderGrid')||!!main.querySelector('.albums');
+ if(!folders&&!main.querySelector('.grid'))return;
  clearTimeout(pressTimer);main.onpointermove=null;
- const pos=touchCenter(e);pinch={d:pos.d,n:columns};
+ const pos=touchCenter(e);pinch={d:pos.d,n:folders?folderColumns:columns,folders};
  if(e.cancelable)e.preventDefault();
 },{passive:false});
 main.addEventListener('touchmove',e=>{
@@ -1023,9 +1080,17 @@ main.addEventListener('touchmove',e=>{
  const p=touchCenter(e),steps=Math.round(Math.log(pinch.d/Math.max(p.d,8))/Math.log(1.4));
  if(!Number.isFinite(steps))return;
  const hover=document.elementFromPoint(p.x,p.y);
- setColumns(pinch.n+steps,hover&&hover.closest('.grid .thumb'));
+ if(pinch.folders)resizeFolders(Math.max(2,Math.min(5,pinch.n+steps)),hover&&hover.closest('.album'));
+ else setColumns(pinch.n+steps,hover&&hover.closest('.grid .thumb'));
 },{passive:false});
-for(const ev of ['touchend','touchcancel'])main.addEventListener(ev,()=>{if(pinch){pinch=null;suppressUntil=performance.now()+300}},{passive:true});
+for(const ev of ['touchend','touchcancel'])main.addEventListener(ev,()=>{
+ const p=pinch;if(!p)return;
+ pinch=null;suppressUntil=performance.now()+300;
+ if(p.folders&&p.n!==folderColumns){
+  if(Phone.folderLayout)Phone.folderLayout(folderColumns);
+  header();if(album>=0)grid();
+ }
+},{passive:true});
 const sumBytes=list=>list.reduce((n,it)=>n+it.size,0);
 function space(){
  sheet('存储空间','<div id="usage" class="settings"><p>正在统计本机空间…</p></div>');
@@ -1126,88 +1191,209 @@ Object.assign(icons,{
  Grip:'<path d="M5 7h14M5 12h14M5 17h14"/>'
 });
 let folderDraft=null,dragRow=null;
-function sortFolders(){
+function sortFolders(selected=-1){
+ if(privateView||busy||tab!=='albums'||choosing||search||layer.childElementCount)return;
  const base=folderPath(),siblings=childFolders(base);
  if(!siblings.length)return;
- folderDraft={base,order:siblings.map(a=>a.i),pins:new Set(siblings.filter(a=>a.pinned).map(a=>a.i))};
- sheet('整理收藏夹','<p class="hint">点图钉置顶，按住右侧横线在同组内拖动排序。</p><div class="folderRows"></div>'+button('saveOrder','保存顺序','primary'));
- const root=$('.folderRows');
- root.onpointerdown=beginDrag;
- root.onpointermove=e=>{
-  if(!dragRow||e.pointerId!==dragRow.id)return;
-  dragRow.y=e.clientY;dragTick();
+ const order=siblings.map(a=>a.i),pins=new Set(siblings.filter(a=>a.pinned).map(a=>a.i));
+ const first=firstVisibleFolder(main.querySelector('.folderGrid'),main);
+ const start=first?Number(first.dataset.go.split(':')[1]):-1;
+ folderDraft={base,order,pins,revision:libraryRevision,original:order.slice(),fixed:new Set(pins),history:[],
+  names:new Map(siblings.map(a=>[a.i,a.name])),selected:order.includes(selected)?selected:-1,last:-1};
+ const title=base?'子收藏夹排序':'收藏夹排序';
+ popup('<section id="folderEditor" role="dialog" aria-label="'+title+'"><div class="line">'+button('close','取消','plain')+
+  '<h2>'+title+'</h2>'+button('saveOrder','保存','plain saveOrder','保存顺序')+'</div>'+
+  '<div id="folderHint" role="status"></div><div id="folderScroll">'+folderGrid('folderRows',order.map(orderCard).join(''))+
+  '</div><div id="folderActions"></div></section>');
+ const box=$('#folderScroll');
+ box.onpointerdown=beginDrag;
+ box.onpointermove=e=>{
+  const g=dragRow;
+  if(!g||g.id!==e.pointerId)return;
+  g.x=e.clientX;g.y=e.clientY;dragTick();
  };
- root.onpointerup=e=>{if(dragRow&&e.pointerId===dragRow.id){dragRow.y=e.clientY;dragTick();finishDrag(false)}};
- root.onpointercancel=()=>finishDrag(true);
- root.onlostpointercapture=()=>finishDrag(false);
- root.onkeydown=e=>{
-  if(!e.target.matches('.dragHandle')||!['ArrowUp','ArrowDown'].includes(e.key))return;
+ box.onpointerup=e=>{
+  const g=dragRow;
+  if(!g||g.id!==e.pointerId)return;
+  g.x=e.clientX;g.y=e.clientY;dragTick();finishDrag(false);
+ };
+ box.onpointercancel=box.onlostpointercapture=e=>{if(dragRow&&dragRow.id===e.pointerId)finishDrag(true)};
+ box.oncontextmenu=e=>e.preventDefault();
+ box.onkeydown=e=>{
+  const source=e.target.closest('.sortFolder'),delta={ArrowUp:-folderColumns,ArrowDown:folderColumns,ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(!source||!delta||dragRow||busy)return;
   e.preventDefault();
-  const i=+e.target.closest('.sortFolder').dataset.index,j=folderDraft.order.indexOf(i),k=j+(e.key==='ArrowDown'?1:-1);
-  const a=folderDraft.order;
-  if(k<0||k>=a.length||folderDraft.pins.has(i)!==folderDraft.pins.has(a[k]))return;
-  a[j]=a[k];a[k]=i;renderOrder();$('.sortFolder[data-index="'+i+'"] .dragHandle').focus();
+  const i=+source.dataset.index;
+  moveFolderTo(i,folderDraft.order.indexOf(i)+delta);
+  source.querySelector(e.target.matches('.dragHandle')?'.dragHandle':'.folderTarget').focus();
  };
- renderOrder();
+ folderControls();
+ if(order.indexOf(start)>=folderColumns)alignFolder(box,orderNode(start),12);
+ if(selected>=0)revealFolder(selected);
 }
-function renderOrder(){
- const root=$('.folderRows'),draft=folderDraft;
- root.innerHTML=draft.order.map(i=>{
-  const a=albums[i],pin=draft.pins.has(i),label=leaf(a.name);
-  return '<div class="sortFolder" data-index="'+i+'"><span class="thumb">'+pic(find(a.cover))+'</span><div class="grow ellipsis">'+esc(label)+'</div>'+
-   iconBtn('pin:'+i,'Pin',(pin?'取消置顶':'置顶')+label,'ico'+(pin?' fixedPin':''))+
-   iconBtn('drag:'+i,'Grip','拖动排序 '+label,'ico dragHandle')+'</div>';
- }).join('');
+function orderNode(i){return $('#folderScroll .sortFolder[data-index="'+i+'"]')}
+function orderCard(i){
+ const a=albums[i],label=leaf(a.name);
+ return '<div class="sortFolder" data-index="'+i+'">'+
+  '<button type="button" class="album folderTarget" data-go="placeFolder:'+i+'" aria-pressed="false">'+
+  '<span class="thumb">'+pic(find(a.cover))+'<span class="folderPosition"></span></span><b class="grow">'+esc(label)+'</b></button>'+
+  button('drag:'+i,'<i>'+ico('Grip')+'</i>','dragHandle','拖动排序 '+label)+'</div>';
+}
+function folderControls(message=''){
+ const d=folderDraft,root=$('.folderRows');if(!d||!root)return;
+ let changed=false;
+ for(let pos=0;pos<d.order.length;pos++){
+  const i=d.order[pos],pin=d.pins.has(i),card=root.children[pos];
+  if(i!==d.original[pos]||pin!==d.fixed.has(i))changed=true;
+  const target=card.firstElementChild,selected=String(i===d.selected);
+  if(target.getAttribute('aria-pressed')!==selected)target.setAttribute('aria-pressed',selected);
+  const rank=(pin?'置顶，':'')+'第 '+(pos+1)+' 位';
+  if(card.dataset.rank===rank)continue;
+  card.dataset.rank=rank;
+  const badge=card.querySelector('.folderPosition');
+  badge.classList.toggle('pinned',pin);
+  badge.innerHTML=(pin?ico('Pin'):'')+(pos+1);
+  target.setAttribute('aria-label',rank+'，'+leaf(d.names.get(i)));
+ }
+ d.changed=changed;
+ $('.saveOrder').disabled=!changed;
+ const i=d.selected,pin=d.pins.has(i),has=i>=0,pos=d.order.indexOf(i);
+ const first=pin?0:d.pins.size,last=pin?d.pins.size-1:d.order.length-1;
+ const label=has?leaf(d.names.get(i)):'';
+ const hint=$('#folderHint');
+ hint.textContent=message||(has?'再点目标位置 · '+label:'点选收藏夹，再点目标位置，或拖动右下角手柄');
+ const cmd=(go,text,enabled)=>'<button type="button" data-go="'+go+'"'+(enabled?'':' disabled')+'>'+text+'</button>';
+ $('#folderActions').innerHTML=cmd('pin:'+i,ico('Pin')+(pin?'取消置顶':'置顶'),has)+
+  cmd('folderFirst','移到最前',has&&pos>first)+cmd('folderLast','移到最后',has&&pos<last)+
+  cmd('folderUndo',ico('RotateCcw')+'撤销',d.history.length>0);
+}
+function revealFolder(i){
+ const box=$('#folderScroll'),node=orderNode(i);
+ if(!box||!node)return;
+ const r=node.getBoundingClientRect(),frame=box.getBoundingClientRect();
+ if(r.top<frame.top)box.scrollTop+=r.top-frame.top-5;
+ else if(r.bottom>frame.bottom)box.scrollTop+=r.bottom-frame.bottom+5;
+}
+function placeFolder(i){
+ const d=folderDraft;
+ if(!d||dragRow||busy||!d.names.has(i))return;
+ if(d.selected===-1||d.selected===i){
+  d.selected=d.selected===i?-1:i;folderControls();revealFolder(i);return;
+ }
+ moveFolderTo(d.selected,d.order.indexOf(i));
+}
+function moveFolderTo(i,pos,pin,undo=false){
+ const d=folderDraft;
+ if(!d||dragRow||busy||!d.names.has(i)||pos<0||pos>=d.order.length)return;
+ const from=d.order.indexOf(i),was=d.pins.has(i);
+ if(pin===undefined){
+  if(was!==d.pins.has(d.order[pos])){
+   d.selected=i;folderControls(was?'请先取消置顶，再移到普通位置':'请先点「置顶」，再移到置顶区');return;
+  }
+  pin=was;
+ }
+ if(from===pos&&was===pin)return;
+ if(!undo){
+  d.history.push({i,pos:from,pin:was});
+  if(d.history.length>100)d.history.shift();
+ }
+ if(pin)d.pins.add(i);else d.pins.delete(i);
+ d.order.splice(from,1);d.order.splice(pos,0,i);
+ const root=$('.folderRows'),node=orderNode(i);
+ root.insertBefore(node,root.children[pos+(from<pos?1:0)]||null);
+ d.last=i;d.selected=-1;
+ const state=undo?'已撤销':pin!==was?pin?'已置顶':'已取消置顶':'已移到第 '+(pos+1)+' 位';
+ folderControls(state+' · '+leaf(d.names.get(i)));
+ revealFolder(i);
 }
 function togglePin(i){
- if(!folderDraft||dragRow)return;
- const d=folderDraft,was=d.pins.has(i);
- d.order=d.order.filter(n=>n!==i);
- if(was){d.pins.delete(i);d.order.splice(d.pins.size,0,i)}
- else{d.pins.add(i);d.order.unshift(i)}
- renderOrder();$('.sortFolder[data-index="'+i+'"]').scrollIntoView({block:'nearest'});
+ const d=folderDraft;if(!d||i<0||d.selected!==i)return;
+ const was=d.pins.has(i);
+ moveFolderTo(i,was?d.pins.size-1:0,!was);
+}
+function folderEnd(first){
+ const d=folderDraft;if(!d||d.selected<0)return;
+ const pin=d.pins.has(d.selected);
+ moveFolderTo(d.selected,first?(pin?0:d.pins.size):(pin?d.pins.size-1:d.order.length-1));
+}
+function undoFolder(){
+ const d=folderDraft;if(!d||!d.history.length||dragRow||busy)return;
+ const last=d.history.pop();moveFolderTo(last.i,last.pos,last.pin,true);
 }
 function beginDrag(e){
- const handle=e.target.closest('.dragHandle');
- if(!handle||dragRow||!e.isPrimary||e.button!==0)return;
- e.preventDefault();const row=handle.closest('.sortFolder'),root=row.parentElement;
- const i=+row.dataset.index;
- dragRow={root,row,id:e.pointerId,y:e.clientY,grab:e.clientY-row.getBoundingClientRect().top,pinned:folderDraft.pins.has(i)};
- root.setPointerCapture(e.pointerId);row.classList.add('dragging');
+ if(dragRow||busy||!e.isPrimary||e.button!==0||!folderDraft)return;
+ const handle=e.target.closest('.dragHandle');if(!handle)return;
+ const box=$('#folderScroll'),row=handle.closest('.sortFolder');
+ const r=row.getBoundingClientRect();
+ e.preventDefault();box.setPointerCapture(e.pointerId);
+ dragRow={box,row,id:e.pointerId,i:+row.dataset.index,x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,
+  dx:e.clientX-r.left,dy:e.clientY-r.top,frame:0,aim:null,ghost:null};
 }
 function dragTick(){
- const d=dragRow;if(!d)return;
- if(!d.root.isConnected){finishDrag(true);return;}
- cancelAnimationFrame(d.frame);
- const rect=d.root.getBoundingClientRect(),row=d.row;
- const dy=d.y>rect.bottom-28?7:d.y<rect.top+28?-7:0;
- if(dy)d.root.scrollTop+=dy;
- const mid=d.y-d.grab+row.offsetHeight/2;
- row.style.transform='';
- for(const el of Array.from(d.root.children)){
-  if(el===row||folderDraft.pins.has(+el.dataset.index)!==d.pinned)continue;
-  const bounds=el.getBoundingClientRect();
-  if(mid>bounds.top&&row.offsetTop<el.offsetTop)d.root.insertBefore(row,el.nextSibling);
-  else if(mid<bounds.bottom&&row.offsetTop>el.offsetTop){d.root.insertBefore(row,el);break}
+ const g=dragRow;if(!g)return;
+ if(!folderDraft||!g.box.isConnected){finishDrag(true);return}
+ cancelAnimationFrame(g.frame);
+ if(!g.ghost){
+  if(Math.hypot(g.x-g.x0,g.y-g.y0)<7)return;
+  const ghost=g.row.cloneNode(true);ghost.id='folderGhost';
+  ghost.removeAttribute('data-index');ghost.classList.remove('sortFolder');
+  ghost.setAttribute('aria-hidden','true');
+  ghost.querySelector('.dragHandle').remove();
+  ghost.firstElementChild.disabled=true;ghost.firstElementChild.style.opacity=1;
+  ghost.style.width=g.row.getBoundingClientRect().width+'px';
+  // A fixed ghost stays under the finger even as the scroller moves.
+  g.row.parentNode.appendChild(ghost);g.ghost=ghost;
+  g.row.classList.add('dragging');
  }
- const r=row.getBoundingClientRect();
- row.style.transform='translateY('+Math.max(-row.offsetHeight,Math.min(row.offsetHeight,d.y-d.grab-r.top))+'px)';
- if(dy)d.frame=requestAnimationFrame(dragTick);
+ const box=g.box,r=box.getBoundingClientRect(),root=g.row.parentNode;
+ const step=g.y<r.top+35?-9:g.y>r.bottom-35?9:0;
+ if(step){
+  const top=box.scrollTop;box.scrollTop+=step;
+  if(top!==box.scrollTop)g.frame=requestAnimationFrame(dragTick);
+ }
+ const first=root.children[0].getBoundingClientRect();
+ const dx=root.children.length>2?root.children[1].getBoundingClientRect().left-first.left:first.width;
+ const dy=folderDraft.order.length>folderColumns?root.children[folderColumns].getBoundingClientRect().top-first.top:first.height;
+ const col=Math.min(folderColumns-1,Math.max(0,Math.round((g.x-first.left-first.width/2)/dx)));
+ const y=Math.min(r.bottom-1,Math.max(r.top+1,g.y));
+ const line=Math.max(0,Math.round((y-first.top-first.height/2)/dy));
+ const pos=Math.min(folderDraft.order.length-1,line*folderColumns+col);
+ const target=root.children[pos];
+ if(target!==g.aim){
+  if(g.aim)g.aim.classList.remove('aim');
+  const ok=folderDraft.pins.has(g.i)===folderDraft.pins.has(+target.dataset.index);
+  if(ok)target.classList.add('aim');
+  g.aim=target;
+  $('#folderHint').textContent=ok?'松开放到第 '+(pos+1)+' 位':'置顶和普通收藏夹分组排列';
+ }
+ g.ghost.style.transform='translate3d('+(g.x-g.dx)+'px,'+(g.y-g.dy)+'px,0)';
 }
 function finishDrag(cancel){
- const d=dragRow;if(!d)return;dragRow=null;
- cancelAnimationFrame(d.frame);
- if(d.root.hasPointerCapture(d.id))d.root.releasePointerCapture(d.id);
- d.row.classList.remove('dragging');d.row.style.transform='';
- if(!d.root.isConnected||!folderDraft)return;
- if(cancel)renderOrder();
- else folderDraft.order=Array.from(d.root.children,el=>+el.dataset.index);
+ const g=dragRow;if(!g)return;dragRow=null;
+ cancelAnimationFrame(g.frame);
+ if(g.box.hasPointerCapture(g.id))g.box.releasePointerCapture(g.id);
+ if(g.ghost)g.ghost.remove();
+ if(g.aim)g.aim.classList.remove('aim');
+ g.row.classList.remove('dragging');
+ const d=folderDraft;if(!g.box.isConnected||!d)return;
+ // Pointer-up already handles a tap. Ignore the synthesized click after a drag.
+ suppressUntil=performance.now()+360;
+ if(cancel){if(g.ghost)folderControls();return}
+ if(!g.ghost){placeFolder(g.i);return}
+ if(!g.aim||g.row===g.aim){folderControls();return}
+ moveFolderTo(g.i,d.order.indexOf(+g.aim.dataset.index));
 }
+window.addEventListener('blur',()=>finishDrag(true));
+window.addEventListener('resize',()=>{
+ finishDrag(true);
+ if(folderDraft&&folderDraft.selected>=0)revealFolder(folderDraft.selected);
+});
 function saveOrder(){
- finishDrag(false);
- const d=folderDraft;if(!d)return;
- const paths=ids=>JSON.stringify(ids.map(i=>albums[i].name));
- waiting(true);Phone.arrange(d.base,paths(d.order),paths(d.order.filter(i=>d.pins.has(i))));
+ const d=folderDraft;if(!d||!d.changed||dragRow||busy)return;
+ if(d.revision!==libraryRevision){tip('图库已变化，请取消后重新排序');return}
+ const paths=ids=>JSON.stringify(ids.map(i=>d.names.get(i)));
+ d.saving=true;waiting(true);
+ Phone.arrange(d.base,paths(d.order),paths(d.order.filter(i=>d.pins.has(i))),d.revision);
 }
 let immersive=false,singleTap=0,touchUntil=0;
 function setImmersive(on){
@@ -1385,7 +1571,7 @@ function newImportFolder(raw){
 }
 function pickClassify(){
  const p=picker;endRange();
- const names=albums.map(a=>a.name);
+ const names=folderChoices().map(a=>a.name);
  if(p.dest&&!names.includes(p.dest))names.unshift(p.dest);
  showPickPanel('分类与标签','<form id="pickClassForm"><label class="extraTitle" for="pickTarget">导入到</label>'+
   '<select id="pickTarget" class="shareTo"><option value="">全部图库</option><option value=":new">＋ 新建收藏夹</option>'+
@@ -2408,17 +2594,72 @@ function shown(type=filter,labels=selectedTags,viewing=false){
    (type==='全部'||type===it.type||type==='喜欢'&&it.liked||type==='未分类'&&!it.albums.length)&&
    tags.every(t=>it.tags.includes(t))&&parts.every(word=>it.searchable.includes(word))));
 }
-function albumCard(a){
- return button('album:'+a.i,'<span class="thumb">'+pic(find(a.cover),false,1.27)+(a.pinned?'<span class="pinFlag">'+ico('Pin')+'</span>':'')+(a.children?'<span class="folderTag">'+ico('FolderClosed')+a.children+'</span>':'')+'</span><b>'+esc(leaf(a.name))+'</b><small>'+a.all.size+' 项</small>','album',a.name);
+function folderGrid(className,cards){
+ return '<div class="folderGrid '+className+'" data-cols="'+folderColumns+'" style="--folderCols:'+folderColumns+'">'+cards+'</div>';
 }
+function densityButton(){
+ return button('folderDensity','<span>'+folderColumns+' 列'+ico('ChevronDown')+'</span>','folderDensity','收藏夹布局，当前每行 '+folderColumns+' 个');
+}
+function chooseDensity(){
+ const preview=n=>'<button type="button" data-go="folderCols:'+n+'" aria-pressed="'+(folderColumns===n)+'">'+
+  '<i aria-hidden="true" style="grid-template-columns:repeat('+n+',1fr);--blockH:'+Math.floor(32/n-2)+'px">'+'<span></span>'.repeat(n*n)+'</i>'+n+' 列</button>';
+ sheet('收藏夹布局','<div class="densityGrid">'+[2,3,4,5].map(preview).join('')+'</div><p>同时调整收藏夹和子收藏夹。图库和导入页的列数不变。</p>');
+}
+function firstVisibleFolder(root,box){
+ if(!root)return null;
+ const top=box.getBoundingClientRect().top;
+ for(const card of root.children)if(card.getBoundingClientRect().bottom>top+3)return card;
+ return null;
+}
+function alignFolder(box,card,offset){
+ if(box&&card)box.scrollTop+=card.getBoundingClientRect().top-box.getBoundingClientRect().top-offset;
+}
+function setFolderColumns(n){
+ if(![2,3,4,5].includes(n)||privateView||!$('.densityGrid'))return;
+ dismiss();resizeFolders(n);
+}
+function resizeFolders(n,anchor=null){
+ if(n===folderColumns||privateView||tab!=='albums'||layer.childElementCount)return;
+ const root=main.querySelector('.folderGrid');if(!root)return;
+ const first=anchor||firstVisibleFolder(root,main);
+ const offset=first?first.getBoundingClientRect().top-main.getBoundingClientRect().top:0;
+ folderColumns=n;
+ if(album>=0&&first&&Array.from(root.children).indexOf(first)>=n*2)expandedBranch=folderPath();
+ // Keep the touch target mounted until both fingers have left the grid.
+ root.style.setProperty('--folderCols',n);root.dataset.cols=n;
+ if(!pinch){
+  if(Phone.folderLayout)Phone.folderLayout(n);
+  header();if(album>=0)grid();
+ }
+ if(first)alignFolder(main,main.querySelector('[data-go="'+first.dataset.go+'"].album'),Math.max(2,offset));
+}
+function albumCard(a){
+ const label=a.name+'，'+a.all.size+' 项'+(a.pinned?'，已置顶':'')+(a.children?'，'+a.children+' 个子收藏夹':'');
+ return button('album:'+a.i,'<span class="thumb">'+pic(find(a.cover))+
+  (a.pinned?'<span class="pinFlag">'+ico('Pin')+'</span>':'')+
+  (a.children?'<span class="folderTag">'+ico('FolderClosed')+'<span class="ellipsis">'+a.children+'</span></span>':'')+
+  '<small class="albumCount">'+a.all.size+'</small></span><b>'+esc(leaf(a.name))+'</b>','album',label);
+}
+let expandedBranch='';
 function branches(){
  if(album<0||search||choosing||filter!=='全部')return '';
  const current=albums[album],branch=childFolders(current.name);
  const trail=[];let f=current.name;
  while(f){trail.unshift(button('album:'+folderIds.get(f),esc(leaf(f))));f=parentOf(f)}
  let html=trail.length>1?'<div class="crumbs">'+button('albums','收藏夹')+' / '+trail.join(' / ')+'</div>':'';
- if(branch.length)html+='<div class="subhead"><h2>子收藏夹</h2><div class="arrangeBar">'+button('sortFolders','整理','moreFolders')+button('sub','＋ 新建','moreFolders')+'</div></div><div class="branch">'+branch.map(albumCard).join('')+'</div>';
- return html;
+ if(!branch.length)return html;
+ const limit=folderColumns*2,canFold=current.ids.length>0&&branch.length>limit,expanded=expandedBranch===current.name;
+ const visible=canFold&&!expanded?branch.slice(0,limit):branch;
+ return html+'<div class="subhead"><h2>子收藏夹</h2><div class="arrangeBar">'+densityButton()+button('sortFolders','排序','moreFolders')+
+  button('sub','＋ 新建','moreFolders')+'</div></div>'+folderGrid('branch',visible.map(albumCard).join(''))+
+  (canFold?button('toggleBranch',expanded?'收起子收藏夹':'展开全部 '+branch.length+' 个'+ico('ChevronDown'),'folderMore'):'');
+}
+function toggleBranch(){
+ if(album<0)return;
+ const expanding=expandedBranch!==folderPath();
+ expandedBranch=expanding?folderPath():'';
+ grid();
+ if(!expanding)main.scrollTop=0;
 }
 function tagBar(){
  const ranked=tagList.map((a,i)=>Object.assign({},a,{i})).sort((a,b)=>Number(selectedTags.has(b.name))-Number(selectedTags.has(a.name)));
@@ -2433,7 +2674,7 @@ function header(){
  if(trash&&!choosing)content=iconBtn('home','ArrowLeft','回到图库')+'<h2 class="grow">回收站</h2>'+button('select','选择','plain');
  else if(choosing)content=button('cancel','取消','plain')+'<h2 class="grow" style="text-align:center">已选 '+sel.size+' 项</h2>'+button('all',sel.size===shown().length?'全不选':'全选','plain');
  else if(search)content='<div class="bar grow">'+ico('Search')+'<input type="search" id="keyword" autocomplete="off" aria-label="搜索" placeholder="名称、标签、备注或收藏夹" value="'+esc(q)+'"></div>'+button('endsearch','取消','plain');
- else if(tab==='albums'&&album<0)content='<h1 class="grow">收藏夹</h1>'+(albums.length?button('sortFolders','整理','plain'):'')+button('new','新建','plain');
+ else if(tab==='albums'&&album<0)content='<h1 class="grow">收藏夹</h1>'+(albums.length?densityButton()+button('sortFolders','排序','plain'):'')+button('new','新建','plain');
  else content=(album>=0?iconBtn('back','ArrowLeft','返回上级'):'')+'<h1 class="grow ellipsis '+(album>=0?'childTitle':'')+'">'+esc(title)+'</h1>'+iconBtn('search','Search','搜索')+button('select','选择','plain')+(!privateView?(album>=0?iconBtn('manageAlbum','MoreHorizontal','管理收藏夹'):iconBtn('settings','Settings','设置')):'');
  if(privateView&&!choosing&&!search&&Phone.inspect)content+=button('privateInspect','检查','plain','检查隐私原件');
  const filters=album<0?['全部','图片','视频','喜欢','未分类']:['全部','图片','视频','喜欢'];
@@ -2568,7 +2809,7 @@ function grid(){
  if(review)return reviewGrid();
  if(tab==='albums'&&album<0){
   if(!albums.length){main.innerHTML='<div class="empty">'+ico('Folder')+'<b>创建第一个收藏夹</b>'+button('new','新建收藏夹','plain')+'</div>';return}
-  main.innerHTML='<div class="albums">'+childFolders('').map(albumCard).join('')+'</div>';
+  main.innerHTML=folderGrid('albums',childFolders('').map(albumCard).join(''));
   return;
  }
  const list=shown();
@@ -2673,12 +2914,29 @@ function closeFiling(){
 }
 function row(act,ic,title){return button(act,'<span class="square">'+ico(ic)+'</span>'+title,'item')}
 let membershipDraft=null,editingMembership=null;
+// Keep parent and child choices together, in the same order as their grids.
+function folderChoices(){
+ const groups=new Map(),out=[];
+ for(const a of albums){
+  // Keep a folder selectable even if an older catalog lacks its parent.
+  const parent=folderIds.has(a.parent)?a.parent:'';
+  if(!groups.has(parent))groups.set(parent,[]);
+  groups.get(parent).push(a);
+ }
+ function visit(base){
+  const branch=groups.get(base);
+  if(!branch)return;
+  branch.sort((a,b)=>Number(b.pinned)-Number(a.pinned)||a.i-b.i);
+  for(const a of branch){out.push(a);if(a.name)visit(a.name)}
+ }
+ visit('');return out;
+}
 function albumToggle(i){
  const d=membershipDraft,entry=d.rows[i],state=entry.state;
  const checked=state==='all',mixed=state==='some',changed=state!==entry.initial;
  const label=changed?(checked?'将加入':'将移出'):mixed?'部分已加入 ('+entry.count+'/'+d.ids.length+')':checked?'已加入 · 可移出':'未加入';
  return '<button type="button" class="item memberRow" role="checkbox" data-go="member:'+i+'" aria-checked="'+(mixed?'mixed':checked)+'">'+
-  '<span class="thumb">'+pic(find(albums[i].ids[0]))+'</span><span class="grow">'+esc(entry.name)+
+  '<span class="thumb">'+pic(find(albums[i].cover))+'</span><span class="grow">'+esc(entry.name)+
   '<small class="'+(changed?'done':'')+'">'+label+'</small></span>'+
   '<span class="memberMark">'+(mixed?'−':checked?ico('Check'):'')+'</span></button>';
 }
@@ -2690,7 +2948,7 @@ function membershipDiff(d){
 function drawMembership(){
  const d=membershipDraft,box=$('#memberList'),key=$('#memberFilter');
  const term=key?key.value.trim().toLowerCase():'';
- const html=d.rows.map((entry,i)=>entry.name.toLowerCase().includes(term)?albumToggle(i):'').join('');
+ const html=d.order.map(i=>d.rows[i].name.toLowerCase().includes(term)?albumToggle(i):'').join('');
  box.innerHTML=html||'<p class="hint">没有符合的收藏夹</p>';
  updateMembership();
 }
@@ -2744,7 +3002,7 @@ function assign(){
    const count=counts.get(a.name)||0,initial=!count?'none':count===ids.length?'all':'some';
    return {name:a.name,count,initial,state:initial};
   });
-  membershipDraft={ids,rows,revision:libraryRevision};
+  membershipDraft={ids,rows,order:folderChoices().map(a=>a.i),revision:libraryRevision};
   filingSheet('整理收藏夹','<div class="membership safety">'+
    '<p class="hint">已选 '+ids.length+' 项。取消勾选只移出该收藏夹，保留原件。'+(rows.some(r=>r.initial==='some')?'部分已加入时，轻点可切换为全部加入、全部移出或保持原状。':'')+'</p>'+
    (albums.length>6?'<div class="bar">'+ico('Search')+'<input id="memberFilter" type="search" placeholder="查找收藏夹" aria-label="查找收藏夹"></div>':'')+
@@ -2763,7 +3021,7 @@ function put(i){
 }
 function finish(keepViewer=false){dismiss(keepViewer);viewId=null;choosing=false;sel.clear();refresh()}
 function folderSelect(current,exclude){
- const valid=albums.filter(a=>!exclude||!inside(a.name,exclude));
+ const valid=folderChoices().filter(a=>!exclude||!inside(a.name,exclude));
  return '<select class="shareTo" id="parentName" aria-label="所在位置"><option value="">顶层收藏夹</option>'+valid.map(a=>'<option value="'+esc(a.name)+'" '+(current===a.name?'selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select>';
 }
 function validFolder(text){
@@ -3199,9 +3457,16 @@ function action(a){if(busy||removal&&!['cancelRemoval','confirmTrash','justUnfil
  case 'toPhoto':toPhoto(n);break;
  case 'savePhotos':savePhotoOrder(false);break;
  case 'resetPhotos':savePhotoOrder(true);break;
+ case 'folderDensity':chooseDensity();break;
+ case 'folderCols':setFolderColumns(n);break;
+ case 'toggleBranch':toggleBranch();break;
  case 'sortFolders':sortFolders();break;
+ case 'placeFolder':placeFolder(n);break;
+ case 'folderFirst':folderEnd(true);break;
+ case 'folderLast':folderEnd(false);break;
+ case 'folderUndo':undoFolder();break;
  case 'pin':togglePin(n);break;
- case 'drag':break;
+ case 'drag':placeFolder(n);break;
  case 'saveOrder':saveOrder();break;
  case 'classify':pickClassify();break;
  case 'pickTag':pickTag(n);break;
@@ -3381,7 +3646,7 @@ document.addEventListener('input',e=>{if(e.target.id==='keyword'){q=e.target.val
 // Keep the peak distance and actual scroll delta, even if the finger moves back.
 let suppressUntil=0,press=null;
 const scrollTimes=new WeakMap();
-const touchCell='.orderTarget,[data-go^="open:"],[data-go^="pick:"],.monthCard,.clockToggle,[data-go^="album:"],[data-go^="mark:"],.sheet .item';
+const touchCell='.folderTarget,.orderTarget,[data-go^="open:"],[data-go^="pick:"],.monthCard,.clockToggle,[data-go^="album:"],[data-go^="mark:"],.sheet .item';
 function rejectPress(){
  stopPeek();clearTimeout(pressTimer);
  if(press){press.rejected=true;press.peek=false;}
@@ -3394,16 +3659,17 @@ function pressMoved(e){
 }
 document.addEventListener('scroll',e=>{
  const el=e.target;
- if(!el.matches||!el.matches('#main,#galleryCalendar,#memberList,#pickScroll,#orderScroll,.branch,.dayList,.sheet'))return;
+ if(!el.matches||!el.matches('#main,#galleryCalendar,#memberList,#pickScroll,#orderScroll,#folderScroll,.dayList,.sheet'))return;
  scrollTimes.set(el,performance.now());
  if(press&&(press.area===el||el.contains(press.area)))rejectPress();
 },true);
 document.addEventListener('pointerdown',e=>{
  if(e.button!==0||e.isPrimary===false){endSlide();if(press)rejectPress();return}
+ if(pinch)pinch=null;
  clearTimeout(pressTimer);press=null;
  const cell=e.target.closest(touchCell);
  if(!cell)return;
- const area=cell.closest('#galleryCalendar,#memberList,#pickScroll,#orderScroll,.branch,#main,.dayList,.sheet');
+ const area=cell.closest('#galleryCalendar,#memberList,#pickScroll,#orderScroll,#folderScroll,#main,.dayList,.sheet');
  if(!area)return;
  const now=performance.now();
  suppressUntil=0;
@@ -3415,6 +3681,14 @@ document.addEventListener('pointerdown',e=>{
    if(press!==initial||initial.rejected||!cell.isConnected||!picker||$('.pickShade'))return;
    rejectPress();initial.peek=true;peekPhoto(cell);
   },420);
+  return;
+ }
+ if(cell.classList.contains('album')&&main.contains(cell)&&!layer.childElementCount){
+  const initial=press;
+  pressTimer=setTimeout(()=>{
+   if(press!==initial||initial.rejected||!cell.isConnected||layer.childElementCount)return;
+   rejectPress();sortFolders(Number(cell.dataset.go.split(':')[1]));
+  },500);
   return;
  }
  if(review||pinch||choosing||!main.contains(cell)||!cell.dataset.go.startsWith('open:'))return;
@@ -3441,7 +3715,7 @@ for(const ev of ['pointercancel','blur'])window.addEventListener(ev,e=>{
  if(press&&(ev==='blur'?e.target===window:e.pointerId===press.id)){rejectPress();press=null;}
 },true);
 document.addEventListener('click',e=>{
- if(e.detail&&performance.now()<suppressUntil&&e.target.closest(touchCell)){e.preventDefault();return}
+ if(e.detail&&(e.target.closest('.dragHandle')||performance.now()<suppressUntil&&e.target.closest(touchCell))){e.preventDefault();return}
  if(busy)return;if(e.target===layer||e.target.id==='fileShade'){closeLayer();return}
  const b=e.target.closest('button[data-go]');if(b&&!b.disabled)action(b.dataset.go)
 });
@@ -3677,7 +3951,19 @@ function complete(msg,failed=false,edit=null){
   }else{route('home');offerTrashUndo(ids,msg)}
   return;
  }
+ if(folderDraft&&folderDraft.saving&&!failed){
+  const moved=folderDraft.names.get(folderDraft.last),base=folderDraft.base;
+  waiting(false);dismiss();reload();
+  if(base&&folderIds.has(moved)&&childFolders(base).findIndex(a=>a.name===moved)>=folderColumns*2)expandedBranch=base;
+  refresh();
+  if(folderIds.has(moved)){
+   const card=main.querySelector('.album[data-go="album:'+folderIds.get(moved)+'"]');
+   if(card){card.scrollIntoView({block:'nearest'});card.classList.add('justMoved')}
+  }
+  tip(msg);return;
+ }
  if(failed&&(layoutDraft||folderDraft||$('#annotate')||$('#renameAlbum')||$('#create'))){
+  if(folderDraft)folderDraft.saving=false;
   waiting(false);stay=null;folderAfter=null;tip(msg);return;
  }
  if(!failed&&$('#create')&&!targets().length){
@@ -3881,7 +4167,7 @@ function offerShare(id,n){
  route('home');
  sheet('收藏到拾光','<p>本次分享 '+n+' 项。选择保存位置，原文件不会被移走。</p>'+
   '<select class="shareTo" aria-label="选择收藏夹" id="target"><option value="all">全部图库</option><option value="create">＋ 新建收藏夹</option>'+
-  albums.map((a,i)=>'<option value="'+i+'">'+esc(a.name)+'</option>').join('')+'</select>'+
+  folderChoices().map(a=>'<option value="'+a.i+'">'+esc(a.name)+'</option>').join('')+'</select>'+
   '<input class="shareTo" maxlength="64" id="newName" style="display:none" placeholder="新收藏夹名称">'+button('saveShare','保存 '+n+' 项','primary'));
  $('#target').onchange=()=>{const create=$('#target').value==='create';$('#newName').style.display=create?'block':'none';if(create)$('#newName').focus()};
 }

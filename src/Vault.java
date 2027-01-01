@@ -569,6 +569,10 @@ final class Vault {
   update("add",folder,new int[]{id});
  }
  static String parent(String f){int i=f.lastIndexOf('/');return i<0?"":f.substring(0,i);}
+ synchronized void arrange(String base,List<String> order,Set<String> pins,String expected)throws IOException{
+  if(!state.revision.equals(expected))throw new IOException("图库已变化，请取消后重新排序");
+  arrange(base,order,pins);
+ }
  // The UI reads sibling order in reverse insertion order. Keep descendants with their parent.
  synchronized void arrange(String parent,List<String> order,Set<String> pins)throws IOException{
   Index x=edit();

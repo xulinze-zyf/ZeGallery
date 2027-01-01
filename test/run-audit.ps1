@@ -38,7 +38,7 @@ try {
   'RecoveryCheck','Privacy','AlbumCopiesCheck','PhotoVersionsCheck','OutgoingCheck','MoveCheck','OriginalCheck','MediaDates','ImportCheck','OrderCheck',
   'PlaybackCheck','SafetyCheck','RoundTrip','DataEdgeCheck','StagingCheck','PurgeCheck',
   'SlowProviderCheck','BatchImportCheck','InstallCheck','ScopeCheck','SequenceCheck',
-  'CatalogEditCheck','MoveIntegrityCheck','BackupRecordsCheck','LibraryModelCheck','Release110Check','Release113Check'
+  'CatalogEditCheck','MoveIntegrityCheck','BackupRecordsCheck','LibraryModelCheck','Release110Check','Release113Check','FolderGridCheck'
  )
  foreach ($check in $checks) { Invoke-ZeJavaCheck $check }
  Invoke-ZeJavaCheck SafetyCheck 24 large
@@ -50,7 +50,7 @@ try {
  Invoke-ZeJavaCheck PCIndexCheck 128 100000
 
  $failed = @()
- $pages = @('transfer','safety','delete','settings','phone','journey','experience','player','picker','months','reconnect','viewer-context','pc-pages','orientation','release110','album-originals','outgoing','release113')
+ $pages = @('transfer','safety','delete','settings','phone','journey','experience','player','picker','months','reconnect','viewer-context','pc-pages','orientation','release110','album-originals','outgoing','release113','folders')
  foreach ($page in $pages) {
   Write-Output "[Browser] $page"
   node "test/$page.cjs" $work

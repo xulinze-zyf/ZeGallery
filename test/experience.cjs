@@ -123,12 +123,13 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('asse
   assert.equal(await page.evaluate(()=>viewId),2);
   console.log('Touch filing and cancelling maintained the panned image. Both swipe directions passed');
   await click('close');await click('albums');await click('sortFolders');
-  await click('pin:5');
+  await click('placeFolder:5');await click('pin:5');
   const labels=()=>page.locator('.sortFolder .grow').allTextContents();
   assert.deepEqual(await labels(),['旅行','随手拍','猫咪','壁纸']);
   const grip=await btn('drag:2').boundingBox(),x=grip.x+15,y=grip.y+15;
+  const target=await btn('placeFolder:0').boundingBox(),tx=target.x+target.width/2,ty=target.y+target.height/2;
   await touch('touchStart',x,y);
-  for(let i=1;i<=9;i++)await touch('touchMove',x,y-i*13);
+  for(let i=1;i<=9;i++)await touch('touchMove',x+(tx-x)*i/9,y+(ty-y)*i/9);
   await touch('touchEnd');await page.waitForTimeout(150);
   assert.deepEqual(await labels(),['旅行','壁纸','随手拍','猫咪']);await page.evaluate(()=>state.failOrder=true);await click('saveOrder');
   await page.waitForFunction(()=>!busy);
